@@ -1,0 +1,48 @@
+name: UniversalMinecraftMCP
+version: '${project.version}'
+main: vn.uiacat.umcp.paper.UmcpPlugin
+# Compiled against the Paper 1.21.x API. Whether this loads on Paper 26.x has NOT been verified.
+api-version: '1.21'
+description: Connects MCP-compatible AI clients and an in-game "@ai" chat to this server through a secure, rotatable endpoint and access token.
+authors: [King Cat Uia]
+load: POSTWORLD
+
+commands:
+  umcp:
+    description: Universal Minecraft MCP Connector - status, credentials, tools and AI chat.
+    usage: /<command> help
+    # No blanket permission here on purpose: players with umcp.chat.use may run "/umcp chat clear" on their own
+    # history. Every other sub-command checks its own permission inside the plugin.
+
+permissions:
+  umcp.admin:
+    description: Use the administrative /umcp commands (status, restart, tools, test, sessions).
+    default: op
+  umcp.admin.credentials:
+    description: See, regenerate, revoke and export the MCP endpoint and access token.
+    default: op
+  umcp.admin.confirm:
+    description: Approve or deny actions that external AI clients (connected through the MCP endpoint) asked for (/umcp confirm, /umcp deny) and get those requests in chat. AI chat in game does not use approvals.
+    default: op
+  umcp.chat.use:
+    description: Talk to the AI in chat with the chat prefix (default "@ai").
+    default: op
+  umcp.chat.admin:
+    description: Manage AI chat (/umcp chat on, off, provider, status) and clear other players' history.
+    default: op
+  umcp.chat.tools.read:
+    description: The AI may use read-only tools (server info, players, blocks) when this player asks it to.
+    default: true
+  umcp.chat.tools.chat:
+    description: The AI may send chat messages and broadcasts when this player asks it to.
+    default: op
+  umcp.chat.tools.player:
+    description: The AI may teleport, kick, change game mode of and give items to players when this player asks it to.
+    default: op
+  umcp.chat.tools.world:
+    description: The AI may change blocks, time and weather when this player asks it to.
+    default: op
+  umcp.chat.tools.admin:
+    description: The AI may use administrative read tools (such as the plugin list) when this player asks it to.
+    default: op
+# There is deliberately no umcp.chat.tools.console: the console group is never available from AI chat.

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  umcp-core: platform-independent MCP gateway, authentication, credentials and tool engine.
+  Zero runtime dependencies (JDK only), so it can be reused by Bedrock / Roblox / other adapters.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>vn.uiacat</groupId>
+    <artifactId>universal-minecraft-mcp-connector</artifactId>
+    <version>1.0.0</version>
+  </parent>
+
+  <artifactId>umcp-core</artifactId>
+  <packaging>jar</packaging>
+  <name>UMCP Core</name>
+
+  <dependencies>
+    <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

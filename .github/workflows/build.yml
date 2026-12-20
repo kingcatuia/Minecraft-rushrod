@@ -1,0 +1,197 @@
+# Universal Minecraft MCP Connector - build and tests.
+#
+# STATUS: this workflow has NEVER been run. It was written where neither Maven Central nor papermc.io could be
+# reached, so it could only be checked for YAML syntax. Expect to fix small things on the first run.
+#
+# job "build"        runs on every push and pull request: Maven build + unit tests, then the end-to-end checks with
+#                    the OFFICIAL MCP SDKs (Python and TypeScript) against the real gateway in a separate process.
+#                    It uploads the plugin JAR as a build artifact. It does NOT start Paper.
+# job "paper-test"   runs only when someone starts it by hand (Actions -> Build and test -> Run workflow) AND ticks
+#                    "accept_eula". It downloads a Paper server, starts it with the JAR and runs the 16 tests of the
+#                    specification (scripts/e2e/e2e_paper_server.py).
+# job "paper-26-compile"  optional, by hand: does the plugin even compile against the Paper 26.x API?
+
+name: Build and test
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_paper_test:
+        description: "Also run the real Paper server test (S01-S16). It starts a real Minecraft server."
+        type: boolean
+        default: false
+      accept_eula:
+        description: "I have read and I accept the Minecraft EULA (https://aka.ms/MinecraftEULA). Required for the Paper test."
+        type: boolean
+        default: false
+      paper_version:
+        description: "Paper version for the Paper test. 1.21.11 is the version the plugin is compiled against."
+        type: string
+        default: "1.21.11"
+      java_version:
+        description: "JDK for the Paper test: 21 for Paper 1.21.x, 25 for Paper 26.x"
+        type: string
+        default: "21"
+      check_empty_pause:
+        description: "Paper test: also try pause-when-empty-seconds=10 (extra check X01)"
+        type: boolean
+        default: false
+      compile_for_paper_26:
+        description: "Also try to compile against the Paper 26.x API (profile paper-26, JDK 25)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build, run unit tests, package
+        run: mvn -B -ntp package
+
+      - name: Look inside the JAR
+        run: |
+          jar=umcp-paper/target/UniversalMinecraftMCP.jar
+          ls -l "$jar"
+          unzip -l "$jar" | grep -E "plugin.yml|config.yml|vn/uiacat/umcp/paper/UmcpPlugin.class|vn/uiacat/umcp/core/UmcpCore.class"
+          sha256sum "$jar" | tee "$jar.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UniversalMinecraftMCP-jar
+          path: |
+            umcp-paper/target/UniversalMinecraftMCP.jar
+            umcp-paper/target/UniversalMinecraftMCP.jar.sha256
+          if-no-files-found: error
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install the official MCP SDKs (Python and TypeScript)
+        run: |
+          pip install mcp==2.3.0
+          mkdir -p "$RUNNER_TEMP/tsclient"
+          cd "$RUNNER_TEMP/tsclient"
+          npm init -y > /dev/null
+          npm install @modelcontextprotocol/sdk@1.32.2
+
+      - name: End-to-end with the official Python SDK (gateway in its own process, test_* tools, no Paper)
+        run: |
+          python3 scripts/e2e/e2e_python_sdk.py \
+            --classpath "umcp-core/target/classes:umcp-core/target/test-classes" \
+            --report "$RUNNER_TEMP/e2e-python.json"
+
+      - name: End-to-end with the official TypeScript SDK (same gateway, a second client implementation)
+        env:
+          MCP_TS_SDK_DIR: ${{ runner.temp }}/tsclient/node_modules/@modelcontextprotocol/sdk
+        run: |
+          node scripts/e2e/e2e_node_sdk.mjs \
+            --classpath "umcp-core/target/classes:umcp-core/target/test-classes" \
+            --report "$RUNNER_TEMP/e2e-node.json"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-test-reports
+          path: |
+            umcp-core/target/surefire-reports
+            umcp-paper/target/surefire-reports
+            ${{ runner.temp }}/e2e-python.json
+            ${{ runner.temp }}/e2e-node.json
+          if-no-files-found: ignore
+
+  paper-test:
+    needs: build
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_paper_test }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PAPER_VERSION: ${{ inputs.paper_version }}
+      ACCEPT_EULA: ${{ inputs.accept_eula }}
+      CHECK_EMPTY_PAUSE: ${{ inputs.check_empty_pause }}
+    steps:
+      - name: The Minecraft EULA has to be accepted by a person
+        run: |
+          if [ "$ACCEPT_EULA" != "true" ]; then
+            echo "::error::Run the workflow again and tick accept_eula, but only if you have read and accept the Minecraft EULA: https://aka.ms/MinecraftEULA"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: UniversalMinecraftMCP-jar
+          path: dist
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java_version }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - run: pip install mcp==2.3.0 pyyaml
+
+      - name: Real Paper test (spec items S01-S16)
+        run: |
+          extra=""
+          if [ "$CHECK_EMPTY_PAUSE" = "true" ]; then extra="--check-empty-pause"; fi
+          python3 scripts/e2e/e2e_paper_server.py \
+            --plugin-jar dist/UniversalMinecraftMCP.jar \
+            --paper-version "$PAPER_VERSION" \
+            --contact "${{ github.server_url }}/${{ github.repository }}" \
+            --workdir "$RUNNER_TEMP/paper-run" \
+            --accept-eula \
+            --report "$RUNNER_TEMP/paper-e2e-report.json" \
+            $extra
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-test-logs
+          # the console log and the audit log never contain tokens (the test checks that); connection-info.txt and
+          # credentials.json are deliberately NOT uploaded
+          path: |
+            ${{ runner.temp }}/paper-e2e-report.json
+            ${{ runner.temp }}/paper-run/logs/latest.log
+            ${{ runner.temp }}/paper-run/plugins/UniversalMinecraftMCP/audit.log
+            ${{ runner.temp }}/paper-run/plugins/UniversalMinecraftMCP/config.yml
+          if-no-files-found: ignore
+
+  paper-26-compile:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.compile_for_paper_26 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Compile and package against the Paper 26.x API (profile paper-26)
+        run: mvn -B -ntp -P paper-26 package

@@ -1,0 +1,293 @@
+# ==============================================================================
+#  Universal Minecraft MCP Connector (UMCP) - config.yml
+#  Tác giả / Author: King Cat Uia
+#
+#  * Sửa file rồi chạy  /umcp restart  để áp dụng (không cần khởi động lại server).
+#    Edit, then run /umcp restart to apply (no server restart needed).
+#  * Access Token KHÔNG nằm trong file này. Token được tạo ngẫu nhiên ở lần chạy đầu
+#    và chỉ lưu dạng hash trong credentials.json. Xem bằng /umcp credentials,
+#    đổi bằng /umcp regenerate. The access token is never stored here.
+#  * Giá trị ghi sẵn dưới đây chính là mặc định của plugin (trừ các mục mẫu trong
+#    chat.providers): xóa một dòng thì plugin dùng đúng giá trị đó. Một test tự động
+#    kiểm tra điều này.
+#  * Khóa gõ sai (hoặc tên nhóm tool không tồn tại) bị bỏ qua nhưng được cảnh báo trong
+#    console khi khởi động và sau /umcp restart. Cảnh báo chỉ nêu tên khóa, không nêu giá trị.
+#  * Plugin ghi lại file này khi bạn dùng /umcp chat on|off|provider <id>. Nếu bạn
+#    đặt API key vào đây và chmod 600, quyền file được giữ nguyên.
+# ==============================================================================
+
+# Ngôn ngữ thông báo trong game: "vi" hoặc "en".
+language: "vi"
+
+# ------------------------------------------------------------------------------
+#  Máy chủ MCP (cổng mà ChatGPT / Claude / Gemini ... kết nối vào)
+# ------------------------------------------------------------------------------
+server:
+  # Địa chỉ lắng nghe. Mặc định chỉ máy này truy cập được (an toàn). Để AI trên internet
+  # kết nối, hãy đặt một reverse proxy / tunnel HTTPS phía trước thay vì mở thẳng cổng.
+  # Nếu đặt địa chỉ không phải loopback mà không bật TLS, plugin từ chối khởi động
+  # trừ khi allow-insecure-public-bind: true (token sẽ đi dạng chữ rõ - không khuyến nghị).
+  host: "127.0.0.1"
+  port: 8765
+  # Đường dẫn gốc. Endpoint thật là <base-path>/<mã ngẫu nhiên> (xem auth.endpoint-mode).
+  base-path: "/mcp"
+  # Địa chỉ công khai (HTTPS) mà AI client dùng để vào, KHÔNG kèm /mcp. Chỉ để hiển thị
+  # URL đúng trong /umcp credentials, ví dụ "https://mc.example.com". Để trống = tự suy ra.
+  public-url: ""
+  allow-insecure-public-bind: false
+  # Số luồng xử lý HTTP (không phải luồng chính của server Minecraft).
+  threads: 8
+  tls:
+    # HTTPS trực tiếp từ plugin (dùng file PKCS12). Nếu bạn đã có reverse proxy HTTPS thì giữ false.
+    enabled: false
+    keystore: "tls/keystore.p12"
+    # Nên đặt mật khẩu bằng biến môi trường UMCP_KEYSTORE_PASSWORD thay vì ghi vào file này.
+    keystore-password: ""
+  # Các proxy được tin cậy khi đọc X-Forwarded-For (CIDR hoặc IP). Proxy / tunnel chạy cùng
+  # máy kết nối từ loopback; tin nó để khóa-đăng-nhập và giới hạn tần suất áp dụng đúng
+  # cho từng client thật. Không thêm địa chỉ mà bạn không kiểm soát.
+  trusted-proxies: ["127.0.0.1", "::1"]
+
+# ------------------------------------------------------------------------------
+#  Xác thực
+# ------------------------------------------------------------------------------
+auth:
+  # bearer          : client gửi  Authorization: Bearer <token>  (khuyến nghị).
+  # endpoint-secret : không cần header; URL ngẫu nhiên chính là bí mật. Dành cho giao diện
+  #                   kết nối không cho nhập header. Yếu hơn: URL có thể lọt vào log của proxy.
+  # both            : cần cả URL bí mật lẫn token.
+  mode: "bearer"
+  # dynamic : endpoint là /mcp/<mã ngẫu nhiên>, đổi được bằng /umcp regenerate.
+  # fixed   : endpoint là đúng <base-path>; chỉ token đổi được (không dùng với endpoint-secret / both).
+  endpoint-mode: "dynamic"
+  # Token mới chỉ hiện một lần cho admin; sau chừng này giây dữ liệu hiển thị bị xóa khỏi bộ nhớ.
+  reveal-window-seconds: 900
+  # Cho phép /umcp export ghi connection-info.txt (quyền 600) vào thư mục plugin. File tự xóa
+  # sau reveal-window-seconds, khi thông tin xác thực đổi, hoặc khi server dừng.
+  allow-export-file: true
+
+# ------------------------------------------------------------------------------
+#  Bảo mật
+# ------------------------------------------------------------------------------
+security:
+  # Request từ trình duyệt có header Origin chỉ được nhận nếu Origin nằm trong danh sách này
+  # ("*" = mọi nguồn). Client không phải trình duyệt (không gửi Origin) không bị ảnh hưởng.
+  allowed-origins: []
+  max-body-bytes: 1048576
+  # Sai thông tin xác thực quá max-failures lần trong window-seconds thì khóa IP đó lockout-seconds.
+  # max-failures: 0 = tắt khóa.
+  failed-auth:
+    max-failures: 10
+    window-seconds: 300
+    lockout-seconds: 300
+  # Giới hạn request mỗi IP (0 = không giới hạn theo phút).
+  rate-limit:
+    per-ip-per-minute: 600
+    per-ip-burst: 120
+  # Chỉ áp dụng cho client MCP bên ngoài (ChatGPT, Claude, ...) khi nhóm tool có
+  # require-confirmation: true. Tool call đầu trả về "NOT EXECUTED" kèm mã; admin chạy
+  # /umcp confirm <mã> trong ttl-seconds. AI Chat trong game KHÔNG dùng cơ chế này.
+  confirmation:
+    ttl-seconds: 180
+    max-pending: 10
+
+# ------------------------------------------------------------------------------
+#  Giao thức / phiên
+# ------------------------------------------------------------------------------
+transport:
+  # Streamable HTTP luôn bật. legacy-sse thêm kênh SSE kiểu cũ cho client chưa hỗ trợ.
+  legacy-sse: true
+  session-idle-minutes: 30
+  max-sessions: 64
+
+# ------------------------------------------------------------------------------
+#  Công cụ Minecraft (tool)
+# ------------------------------------------------------------------------------
+tools:
+  # Thời gian tối đa (mili giây) chờ một tool chạy xong trên luồng chính của server; quá hạn
+  # thì tool báo lỗi timeout và server không bị treo.
+  timeout-ms: 8000
+  # Số tool chạy đồng thời và số lần gọi mỗi phút (tính chung mọi client; 0 = không giới hạn phút).
+  max-concurrent: 6
+  calls-per-minute: 120
+
+  # Công tắc theo nhóm. Mặc định CHỈ nhóm "read" (chỉ đọc) được bật; muốn AI thao tác
+  # trên server, bạn phải bật nhóm tương ứng ở đây.
+  #   read    : server_info, list_players, get_player_info, list_worlds, get_block,
+  #             get_highest_block, scan_area
+  #   chat    : broadcast_message, send_message
+  #   admin   : list_plugins
+  #   player  : teleport_player, kick_player, set_gamemode, give_item
+  #   world   : set_time, set_weather, set_block, fill_blocks
+  #   console : run_command (cần thêm danh sách tools.run-command.allowed; KHÔNG BAO GIỜ dùng được từ AI Chat)
+  # enabled              : công tắc chung, áp dụng cho client MCP bên ngoài VÀ AI Chat.
+  # require-confirmation : chỉ cho client MCP bên ngoài (xem security.confirmation).
+  # Quyền hạn thực tế của AI Chat là phần GIAO của: enabled ở đây, chat.allowed-groups,
+  # và quyền umcp.chat.tools.<nhóm> của từng người chơi.
+  groups:
+    read:
+      enabled: true
+      require-confirmation: false
+    chat:
+      enabled: false
+      require-confirmation: true
+    admin:
+      enabled: false
+      require-confirmation: true
+    player:
+      enabled: false
+      require-confirmation: true
+    world:
+      enabled: false
+      require-confirmation: true
+    console:
+      enabled: false
+      require-confirmation: true
+
+  # Giới hạn an toàn cho từng thao tác. Lưu ý: set_block / fill_blocks ghi thẳng vào thế giới,
+  # không đi qua plugin bảo vệ vùng (WorldGuard, ...); chỉ bật nhóm "world" khi bạn chấp nhận điều đó.
+  limits:
+    # Số block tối đa một lần fill_blocks, và số block xử lý mỗi lượt trên luồng chính.
+    fill-max-blocks: 4096
+    fill-batch-blocks: 512
+    # Số lượng tối đa mỗi lần give_item.
+    give-max-amount: 64
+    # Số dòng tối đa các tool dạng danh sách trả về.
+    max-list-entries: 200
+    # Bán kính tối đa của scan_area (block). Tool không bao giờ nạp thêm chunk.
+    scan-max-radius: 8
+
+  # Block / vật phẩm mà AI không bao giờ đặt hoặc đưa (thêm vào danh sách có sẵn gồm command
+  # block, structure block, jigsaw, debug stick ...; không thể bớt đi danh sách có sẵn).
+  # Ví dụ:  denied-blocks: ["tnt", "bedrock"]
+  denied-blocks: []
+  denied-items: []
+
+  # Tool run_command (nhóm console, chỉ cho client MCP bên ngoài). Danh sách rỗng = từ chối hết.
+  # Mỗi mục là một chuỗi TỪ NGUYÊN VẸN đứng đầu lệnh: "time set" cho phép "time set day"
+  # nhưng không cho "time add 5". Không có ký tự đại diện. Các lệnh sau luôn bị từ chối dù có
+  # trong danh sách: umcp, op, deop, stop, restart, reload, execute, function, whitelist, ban ...
+  run-command:
+    allowed: []
+    # true = gửi lại kết quả (output) của lệnh cho AI; có thể lộ thông tin server.
+    capture-output: false
+
+# ------------------------------------------------------------------------------
+#  Nhật ký kiểm toán (audit.log trong thư mục plugin; không bao giờ ghi token)
+# ------------------------------------------------------------------------------
+audit:
+  enabled: true
+  max-size-kb: 5120
+  keep-files: 3
+
+# ------------------------------------------------------------------------------
+#  AI Chat trong game:  @ai <câu hỏi>
+#  Người chơi -> chat Minecraft -> plugin -> nhà cung cấp AI -> tool MCP -> server -> chat
+#  Đây là kết nối RIÊNG, khác với Endpoint + Access Token ở trên:
+#    - Endpoint + Access Token : để AI bên ngoài gọi VÀO server của bạn.
+#    - API key của nhà cung cấp : để plugin gọi RA dịch vụ AI (OpenAI, Anthropic, Google ...).
+#  Nội dung người chơi gõ sau @ai, cùng kết quả tool, được gửi tới nhà cung cấp bạn chọn.
+#  Access Token của MCP không bao giờ được gửi đi.
+#  AI Chat thực thi tool ngay, KHÔNG chờ admin duyệt; giới hạn nằm ở nhóm tool được bật,
+#  chat.allowed-groups và quyền của từng người chơi (xem tools.groups ở trên).
+#  Mặc định TẮT. Bật: điền provider + model + API key, rồi /umcp chat on.
+# ------------------------------------------------------------------------------
+chat:
+  enabled: false
+  # Từ khóa kích hoạt (không phân biệt hoa thường). Tin nhắn không bắt đầu bằng từ khóa này
+  # là chat bình thường, plugin không động tới.
+  prefix: "@ai"
+  # private : chỉ người hỏi thấy câu trả lời.  public : cả server thấy.
+  reply-mode: "private"
+  # Hiện lại câu hỏi cho người hỏi (hoặc cả server khi reply-mode là public), vì tin nhắn gốc
+  # bị chặn nên không xuất hiện ở khung chat chung.
+  echo-prompt: true
+  # Id của một mục trong chat.providers bên dưới. Đổi bằng /umcp chat provider <id>.
+  provider: ""
+  # Nhóm tool AI Chat được phép dùng (còn phải được bật ở tools.groups và người chơi phải
+  # có quyền umcp.chat.tools.<nhóm>). "console" không bao giờ dùng được từ AI Chat.
+  allowed-groups:
+    - "read"
+    - "chat"
+    - "player"
+    - "world"
+  # Dặn thêm cho AI (nối vào cuối lời nhắc hệ thống). Không thể dùng để nới quyền.
+  system-prompt-extra: ""
+  # Mức ưu tiên của bộ lắng nghe chat: LOWEST, LOW, NORMAL, HIGH, HIGHEST.
+  # LOWEST : plugin hủy tin "@ai" trước các plugin khác, nên plugin nào bỏ qua tin đã hủy
+  #          (log chat, cầu nối Discord ...) sẽ không thấy câu hỏi; plugin không bỏ qua tin đã
+  #          hủy vẫn thấy. Đổi lại plugin cấm chat / chống spam chạy sau không có tiếng nói.
+  #          HIGHEST: tôn trọng tin đã bị plugin khác hủy, đổi lại các plugin ưu tiên thấp hơn
+  #          đã thấy tin nhắn. (Cách các plugin khác phản ứng chưa được kiểm chứng.)
+  listener-priority: "LOWEST"
+  limits:
+    # Giãn cách giữa hai câu hỏi của cùng một người, số câu hỏi mỗi phút (0 = không giới hạn),
+    # và số yêu cầu AI chạy cùng lúc trên toàn server.
+    cooldown-seconds: 3
+    requests-per-minute: 6
+    max-concurrent-requests: 4
+    max-prompt-chars: 500
+    # Số vòng "AI gọi tool -> nhận kết quả" tối đa cho một câu hỏi.
+    max-steps: 8
+    max-output-tokens: 1024
+    # Thời gian chờ mỗi lần gọi nhà cung cấp, và tổng thời gian cho một câu hỏi.
+    request-timeout-seconds: 60
+    total-timeout-seconds: 120
+    # Kết quả tool dài hơn mức này bị cắt trước khi gửi cho AI.
+    max-tool-result-chars: 6000
+  # Lịch sử hội thoại riêng của từng người chơi (chỉ trong bộ nhớ, không ghi ra đĩa).
+  history:
+    max-turns: 8
+    max-chars: 8000
+    idle-minutes: 30
+    clear-on-quit: true
+  display:
+    # Hiện "đang xử lý / đang chạy tool ..." trong lúc chờ.
+    show-progress: true
+    # Câu trả lời dài được ngắt dòng và cắt để không làm tràn khung chat.
+    max-line-chars: 240
+    max-lines: 10
+
+  # Nhà cung cấp AI. Mỗi mục: type (anthropic | openai | gemini | openai-compatible),
+  # base-url, model, và khóa API.
+  #  - model: BẮT BUỘC điền. Plugin không điền sẵn vì tên model thay đổi theo thời gian;
+  #    xem tên hiện hành trong tài liệu của nhà cung cấp.
+  #  - Khóa API: đặt vào biến môi trường có tên ghi ở api-key-env (khuyến nghị). api-key
+  #    ghi thẳng vào file chỉ dùng khi bất khả kháng (plugin sẽ cảnh báo) - khi đó hãy chmod 600.
+  #  - Các mục dưới đây mới chỉ được kiểm thử với máy chủ giả lập, CHƯA gọi dịch vụ thật.
+  providers:
+    anthropic:
+      type: "anthropic"
+      base-url: "https://api.anthropic.com"
+      model: ""
+      api-key-env: "ANTHROPIC_API_KEY"
+      api-key: ""
+    openai:
+      type: "openai"
+      base-url: "https://api.openai.com/v1"
+      model: ""
+      api-key-env: "OPENAI_API_KEY"
+      api-key: ""
+    gemini:
+      type: "gemini"
+      base-url: "https://generativelanguage.googleapis.com/v1beta"
+      model: ""
+      api-key-env: "GEMINI_API_KEY"
+      api-key: ""
+    # Ví dụ máy chủ AI cục bộ có API kiểu OpenAI Chat Completions (không cần khóa). http chỉ
+    # được phép với localhost. Gỡ dấu # để dùng; chưa kiểm chứng với phần mềm cụ thể nào.
+    # local:
+    #   type: "openai-compatible"
+    #   base-url: "http://127.0.0.1:8000/v1"
+    #   model: "ten-model"
+
+# ------------------------------------------------------------------------------
+#  Lệnh quản trị và nhật ký
+# ------------------------------------------------------------------------------
+commands:
+  # true = /umcp regenerate và /umcp revoke phải thêm chữ "confirm" ở cuối mới chạy.
+  confirm-destructive: true
+
+logging:
+  # true = ghi thêm log chẩn đoán (vẫn không bao giờ ghi token / API key).
+  debug: false

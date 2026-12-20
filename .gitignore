@@ -1,0 +1,29 @@
+# build output
+target/
+*.class
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+
+# local Paper test servers and downloads (scripts/e2e/e2e_paper_server.py)
+paper-run/
+paper-run-download/
+*.log
+
+# secrets: never commit these
+connection-info.txt
+credentials.json
+.env

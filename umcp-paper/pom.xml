@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  umcp-paper: the Paper plugin. Shades umcp-core (no third-party code is bundled).
+  Output: target/UniversalMinecraftMCP.jar
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>vn.uiacat</groupId>
+    <artifactId>universal-minecraft-mcp-connector</artifactId>
+    <version>1.0.0</version>
+  </parent>
+
+  <artifactId>umcp-paper</artifactId>
+  <packaging>jar</packaging>
+  <name>UMCP Paper Plugin</name>
+
+  <repositories>
+    <repository>
+      <id>papermc</id>
+      <url>https://repo.papermc.io/repository/maven-public/</url>
+    </repository>
+  </repositories>
+
+  <dependencies>
+    <dependency>
+      <groupId>vn.uiacat</groupId>
+      <artifactId>umcp-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.papermc.paper</groupId>
+      <artifactId>paper-api</artifactId>
+      <version>${paper.api.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <profiles>
+    <!--
+      NOT TESTED. Compiles against the newer, year-based Paper API (26.x) instead of 1.21.11:
+          mvn -P paper-26 package
+      Run Maven with JDK 25 for this profile (the 26.x API classes are Java 25 bytecode). The range below is
+      the one documented at https://docs.papermc.io/paper/dev/project-setup/ ; the output keeps Java 21 bytecode.
+      Whether the default (1.21.11-built) jar also loads on 26.x has not been verified either.
+    -->
+    <profile>
+      <id>paper-26</id>
+      <properties>
+        <paper.api.version>[26.3.build,)</paper.api.version>
+      </properties>
+    </profile>
+  </profiles>
+
+  <build>
+    <!-- File name carries no version number on purpose: UniversalMinecraftMCP.jar -->
+    <finalName>UniversalMinecraftMCP</finalName>
+
+    <resources>
+      <!-- plugin.yml gets ${project.version} substituted; every other resource is copied verbatim. -->
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes>
+          <include>plugin.yml</include>
+        </includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>false</filtering>
+        <excludes>
+          <exclude>plugin.yml</exclude>
+        </excludes>
+      </resource>
+    </resources>
+
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals>
+              <goal>shade</goal>
+            </goals>
+            <configuration>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <artifactSet>
+                <includes>
+                  <include>vn.uiacat:umcp-core</include>
+                </includes>
+              </artifactSet>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

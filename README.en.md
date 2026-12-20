@@ -1,0 +1,71 @@
+# Universal Minecraft MCP Connector (UMCP)
+
+A Java plugin for **Paper** that connects AI platforms to a Minecraft server through the **Model Context Protocol (MCP)**,
+using an **Endpoint URL + Access Token** that the admin can view, rotate and revoke in game. Players can also type
+`@ai <question>` in chat to talk to an AI that can act on the server through the same tools.
+
+Author: **King Cat Uia** (UIA CAT community). The full documentation is written in Vietnamese (see [README.md](README.md)
+and [docs/](docs/)); this file is a short English summary.
+
+## Status — read this first
+
+This project is **not finished**. The honest state:
+
+| Item | State |
+|---|---|
+| Java source (MCP gateway, authentication, `/umcp regenerate`, AI Chat, Minecraft tools, `/umcp` commands) | Written |
+| Core module `umcp-core` (plain Java, no Minecraft dependency) | Compiles without warnings; unit tests plus end-to-end tests using the official MCP SDKs (Python, TypeScript) against a simulated server. Numbers: [docs/bao-cao-kiem-thu.md](docs/bao-cao-kiem-thu.md) |
+| Paper module: pure logic (command permissions, config, game-thread executor, ...) | Unit tests and mutation tests |
+| Paper module: classes that call Bukkit/Paper directly | Only compiled against hand-written API stubs; **never compiled against the real `paper-api`, never run** |
+| `UniversalMinecraftMCP.jar` | **No JAR has been built yet.** The build runs on GitHub Actions: [docs/build-va-ci.md](docs/build-va-ci.md) |
+| The 16 mandatory real-server tests and the 12 AI Chat tests | **Not run on a real Paper server.** A script and a manual checklist are ready |
+| Compatibility with ChatGPT / Claude / Gemini | **Not claimed.** The connection guides follow the official documentation and were not tried against the real products |
+| AI Chat calls to OpenAI / Anthropic / Gemini | **Never called a real service**; tested against a mock HTTP server only |
+| Tested Paper version | **None yet.** Targets the Paper 1.21.11 API; Paper 26.x is unverified |
+
+Do not treat this as a finished release until those "not yet" items are done.
+
+## What it does
+
+- **MCP gateway:** embedded HTTP server speaking MCP (`initialize`, `tools/list`, `tools/call`) over Streamable HTTP, plus
+  legacy SSE for older clients. Several clients can connect at once.
+- **Admin-managed endpoint and token:** generated with a cryptographically secure RNG, stored only as a salted SHA-256 hash.
+  `/umcp regenerate` creates new credentials and invalidates the old ones immediately, including sessions that were already
+  authenticated. `/umcp revoke` withdraws them without creating new ones.
+- **19 real Minecraft tools** in permission groups; only the read-only group is enabled by default.
+- **In-game AI Chat** (`@ai ...`): the AI calls tools and they run at once, with no admin approval step. What it may do is
+  decided by the server configuration and permissions (`umcp.chat.tools.<group>`); the AI is never given more than that.
+  External MCP clients keep the separate approval flow for high-impact tools.
+- **Network work never runs on the server thread;** Minecraft operations are handed to the main thread with time limits.
+
+## Install (once you have a JAR)
+
+1. Build it on GitHub Actions (artifact `UniversalMinecraftMCP-jar`) or locally with `mvn -B -ntp package`
+   (Maven 3.9+, JDK 21). The result is `umcp-paper/target/UniversalMinecraftMCP.jar`.
+2. Copy it into the server's `plugins/` folder and start Paper. The plugin writes `plugins/UniversalMinecraftMCP/config.yml`
+   and creates the first credentials.
+3. As an OP, run `/umcp export` and read the private, self-deleting `connection-info.txt` (the token cannot be shown again
+   later), or `/umcp credentials` in game. Run `/umcp test` for the automatic self-check.
+4. Cloud AI platforms need a public HTTPS address: put a reverse proxy or tunnel in front
+   ([docs/https-reverse-proxy.md](docs/https-reverse-proxy.md), in Vietnamese). By default the plugin listens on
+   `127.0.0.1` only.
+
+## Security highlights
+
+- The token is `umcp_` + 256 random bits; only a salted hash is stored. It is never written to the console or to logs and
+  never sent to third parties.
+- Admin commands require `umcp.admin*` permissions. The console shows the endpoint masked and never prints the token.
+- Per-IP rate limiting, lockout after repeated wrong credentials, `Origin` checks, request size limits.
+- `run_command` (group `console`) is off by default, can never be used from AI Chat, and always refuses dangerous commands
+  (`op`, `stop`, `execute`, ...).
+- `audit.log` records important events with secrets filtered out.
+
+## Real-server test
+
+`scripts/e2e/e2e_paper_server.py` downloads Paper, loads the JAR and runs the real-server checks (S01–S16). It needs you to
+accept the **Minecraft EULA** explicitly (`--accept-eula`, or the `accept_eula` box in the manual GitHub Actions run). It has
+**not been run against a real Paper server yet**; only its HTTP/MCP client half was exercised against the Java gateway.
+
+## License
+
+Not chosen yet; the author decides before any official release. The repository is public, but no license file has been added.
