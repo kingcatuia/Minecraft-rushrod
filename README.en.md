@@ -21,7 +21,7 @@ This project is **not finished**. The honest state:
 | The 16 mandatory real-server tests and the 12 AI Chat tests | **Not run on a real Paper server.** An automated script (started by hand on GitHub Actions; you must accept the Minecraft EULA yourself) and a manual checklist are ready |
 | Compatibility with ChatGPT / Claude / Gemini | **Not claimed.** The connection guides follow the official documentation and were not tried against the real products |
 | AI Chat calls to OpenAI / Anthropic / Gemini | **Never called a real service**; tested against a mock HTTP server only |
-| Tested Paper version | **None yet.** Targets the Paper 1.21.11 API; Paper 26.x is unverified |
+| Tested Paper version | **None has run it yet.** Targets the Paper 1.21.11 API; it also compiles against the 26.4.1 API (an alpha build) but has not been loaded on a 26.x server |
 
 Do not treat this as a finished release until those "not yet" items are done.
 

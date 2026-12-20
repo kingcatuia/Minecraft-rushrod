@@ -99,7 +99,7 @@ File `.github/workflows/build.yml`:
 |---|---|---|---|
 | `build` | mỗi lần push vào `main`/`master` và mỗi pull request | `mvn -B -ntp package` (kèm test đơn vị), kiểm tra bên trong JAR (`scripts/ci/inspect_jar.py`), đưa JAR + sha256 lên mục Artifacts, chạy E2E với SDK Python và TypeScript chính thức trên chính các lớp Maven vừa build | **Có**, xanh (20-12-2026) |
 | `paper-test` | **chạy tay** (Actions → *Build and test* → *Run workflow*), phải đánh dấu `run_paper_test` **và** `accept_eula` | tải Paper, chạy `e2e_paper_server.py`, in log server (đã che token) vào log của job và bảng kết quả S01-S16 vào trang tóm tắt của lần chạy, đưa báo cáo + log lên Artifacts | **Chưa** |
-| `paper-26-compile` | chạy tay, đánh dấu `compile_for_paper_26` | thử biên dịch với API Paper 26.x (profile `paper-26`, JDK 25) | **Chưa** |
+| `paper-26-compile` | chạy tay, đánh dấu `compile_for_paper_26` | biên dịch + chạy test đơn vị + kiểm tra JAR với API Paper 26.x (profile `paper-26`, JDK 25) và in phiên bản `paper-api` đã được chọn | **Có**, xanh (20-12-2026) |
 
 **Lấy file JAR:** Actions → chọn một lần chạy `build` đã xanh → cuối trang, mục *Artifacts* → `UniversalMinecraftMCP-jar` (gồm
 `UniversalMinecraftMCP.jar` và file `.sha256`). Artifact được GitHub giữ có thời hạn (thường là 90 ngày, chỉnh được trong cài đặt repo). Trang tóm tắt của lần
@@ -118,8 +118,10 @@ máy chủ lưu trữ riêng), nhưng đọc được log của job. Vì thế m
 
 - Biên dịch với `paper-api` thật: **đã biên dịch được** (1.21.11-R0.1-SNAPSHOT, 20-12-2026). Điều này chỉ nói rằng chữ ký các
   hàm Bukkit/Paper mà mã gọi tồn tại; nó không nói rằng chúng hoạt động đúng khi chạy.
-- Paper 26.x: profile `-P paper-26` (đặt `paper.api.version` là `[26.3.build,)`, cần JDK 25 để chạy Maven) **chưa thử**.
-  `plugin.yml` khai báo `api-version: '1.21'`; chưa biết Paper 26.x có nạp được không.
+- Paper 26.x: profile `-P paper-26` (đặt `paper.api.version` là `[26.3.build,)`, cần JDK 25 để chạy Maven) **biên dịch được**
+  (20-12-2026): khoảng phiên bản đó được Maven chọn thành `paper-api` **26.4.1.build.77-alpha** (tên có hậu tố `-alpha`),
+  194 + 122 test đơn vị xanh, JAR đạt 16/16 kiểm tra nội dung (bytecode vẫn là Java 21). **Nạp và chạy trên server Paper 26.x:
+  chưa thử.** `plugin.yml` khai báo `api-version: '1.21'`; chưa biết server 26.x có nạp được JAR này không.
 - `pause-when-empty-seconds`: tài liệu Paper nói tính năng này **tắt theo mặc định** vì "không tương thích với những gì
   plugin mong đợi khi không có người chơi". Nếu admin bật nó, chưa biết tool có còn chạy được khi server trống người —
   `--check-empty-pause` sinh ra để trả lời câu hỏi này. Cho đến khi có kết quả, đừng bật tính năng đó.

@@ -46,7 +46,9 @@
 
   <profiles>
     <!--
-      NOT TESTED. Compiles against the newer, year-based Paper API (26.x) instead of 1.21.11:
+      Compiles against the newer, year-based Paper API (26.x) instead of 1.21.11. On 20-12-2026 GitHub Actions built it
+      and ran the unit tests with this profile; the range resolved to paper-api 26.4.1.build.77-alpha. A 26.x SERVER
+      has NOT loaded the plugin yet:
           mvn -P paper-26 package
       Run Maven with JDK 25 for this profile (the 26.x API classes are Java 25 bytecode). The range below is
       the one documented at https://docs.papermc.io/paper/dev/project-setup/ ; the output keeps Java 21 bytecode.

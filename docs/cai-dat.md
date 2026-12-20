@@ -7,7 +7,7 @@
 | Thành phần | Yêu cầu |
 |---|---|
 | Server | **Paper** (không phải Spigot/CraftBukkit: plugin dùng API riêng của Paper như `AsyncChatEvent`). Plugin biên dịch theo API Paper **1.21.11**, `api-version: '1.21'`. |
-| Phiên bản Paper đã kiểm thử | **Chưa có phiên bản nào.** Paper 26.x (đánh số theo năm, dùng Java 25) chưa được kiểm chứng. Folia không được hỗ trợ (plugin không khai báo `folia-supported`). |
+| Phiên bản Paper đã kiểm thử | **Chưa có phiên bản nào.** Paper 26.x (đánh số theo năm, dùng Java 25): plugin biên dịch được với API 26.4.1 (bản alpha) nhưng chưa được nạp thử trên server 26.x. Folia không được hỗ trợ (plugin không khai báo `folia-supported`). |
 | Java | 21 trở lên (Paper 1.21.x chạy trên Java 21). Bản JDK/JRE phải có module `jdk.httpserver` (có trong các bản JDK thông thường như Temurin, Oracle, Microsoft; một số runtime đã cắt gọn bằng `jlink` thì không có). |
 | Mạng | Mặc định plugin chỉ lắng nghe `127.0.0.1:8765`. AI trên đám mây (Claude, ChatGPT, Gemini) cần một địa chỉ HTTPS công khai, xem [https-reverse-proxy.md](https-reverse-proxy.md). AI Chat trong game cần server gọi ra được tới dịch vụ AI bạn chọn (cổng 443). |
 | Quyền | Tài khoản OP trong game (hoặc quyền `umcp.admin*` qua plugin quản lý quyền) để dùng lệnh. |

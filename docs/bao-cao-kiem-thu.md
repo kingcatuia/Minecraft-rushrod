@@ -225,7 +225,8 @@ câu dựa trên câu trước. 10. `/umcp chat provider <id>` đổi nhà cung 
 - Nhịp tick thật (TPS) dưới tải chưa đo. Mọi kiểm thử "không treo" dùng luồng chính giả.
 - Lớp TLS tích hợp sẵn, hành vi sau reverse proxy thật (`trusted-proxies`), SSE bị kẹt khi máy khách không đọc: chưa thử.
 - Việc `/umcp chat on|off|provider` ghi `config.yml` có giữ chú thích hay không: chưa biết (Bukkit); luôn sao lưu trước.
-- Paper 26.x: chưa biết có biên dịch và nạp được không. Không phiên bản Paper nào đã được thử.
+- Paper 26.x: **biên dịch được** với `paper-api` 26.4.1.build.77-alpha (CI, 20-12-2026, 194 + 122 test đơn vị xanh) nhưng chưa
+  biết server 26.x có nạp và chạy được không. Không phiên bản Paper nào đã chạy plugin này.
 - `pause-when-empty-seconds` bật: chưa biết tool có chạy khi server trống (tài liệu Paper cảnh báo tính năng này không
   tương thích với những gì plugin mong đợi và để tắt theo mặc định).
 - Dạng yêu cầu/phản hồi của OpenAI, Anthropic, Gemini lấy từ tài liệu chính thức, chưa lần nào gọi dịch vụ thật.

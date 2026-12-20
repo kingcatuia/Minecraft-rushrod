@@ -21,7 +21,7 @@ Dự án này **đã build ra file JAR trên GitHub Actions** (Maven, `paper-api
 | 16 bài kiểm thử trên Paper thật + 12 bài của AI Chat | **Chưa làm.** Có script tự động (chạy tay trên GitHub Actions, cần chính bạn đồng ý EULA của Minecraft) và phiếu kiểm thử từng bước: [docs/bao-cao-kiem-thu.md](docs/bao-cao-kiem-thu.md) |
 | Kết nối ChatGPT / Claude / Gemini | **Chưa thử với nền tảng thật.** Hướng dẫn dựa trên tài liệu chính thức, ghi rõ nguồn |
 | Gọi OpenAI / Anthropic / Gemini cho AI Chat | **Chưa gọi dịch vụ thật** (không có API key để thử); mới thử với máy chủ giả lập |
-| Phiên bản Paper đã kiểm thử | **Chưa có phiên bản nào.** Plugin biên dịch theo API Paper 1.21.11; Paper 26.x chưa kiểm chứng |
+| Phiên bản Paper đã kiểm thử | **Chưa có phiên bản nào chạy thật.** Plugin biên dịch theo API Paper 1.21.11; cũng biên dịch được với API 26.4.1 (bản alpha) nhưng chưa nạp thử trên server 26.x |
 
 Cho đến khi các mục "chưa" ở trên được làm xong, đừng xem đây là bản đã hoàn thành.
 
