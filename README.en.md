@@ -14,11 +14,11 @@ This project is **not finished**. The honest state:
 | Item | State |
 |---|---|
 | Java source (MCP gateway, authentication, `/umcp regenerate`, AI Chat, Minecraft tools, `/umcp` commands) | Written |
-| Core module `umcp-core` (plain Java, no Minecraft dependency) | Compiles without warnings; unit tests plus end-to-end tests using the official MCP SDKs (Python, TypeScript) against a simulated server. Numbers: [docs/bao-cao-kiem-thu.md](docs/bao-cao-kiem-thu.md) |
-| Paper module: pure logic (command permissions, config, game-thread executor, ...) | Unit tests and mutation tests |
-| Paper module: classes that call Bukkit/Paper directly | Only compiled against hand-written API stubs; **never compiled against the real `paper-api`, never run** |
-| `UniversalMinecraftMCP.jar` | **No JAR has been built yet.** The build runs on GitHub Actions: [docs/build-va-ci.md](docs/build-va-ci.md) |
-| The 16 mandatory real-server tests and the 12 AI Chat tests | **Not run on a real Paper server.** A script and a manual checklist are ready |
+| Core module `umcp-core` (plain Java, no Minecraft dependency) | Compiles without warnings; 194 unit tests plus end-to-end tests using the official MCP SDKs (Python 76/76, TypeScript 47/47) pass, including on GitHub Actions with Maven, but against a **simulated** server. Numbers: [docs/bao-cao-kiem-thu.md](docs/bao-cao-kiem-thu.md) |
+| Paper module: pure logic (command permissions, config, game-thread executor, ...) | 122 unit tests (green with Maven on GitHub Actions) and mutation tests |
+| Paper module: classes that call Bukkit/Paper directly | **Compiles against the real `paper-api` 1.21.11** (GitHub Actions); **never run** |
+| `UniversalMinecraftMCP.jar` | **Built on GitHub Actions** (Artifacts of the `build` run, about 414 KB); **never loaded into Paper**. How to get or build it: [docs/build-va-ci.md](docs/build-va-ci.md) |
+| The 16 mandatory real-server tests and the 12 AI Chat tests | **Not run on a real Paper server.** An automated script (started by hand on GitHub Actions; you must accept the Minecraft EULA yourself) and a manual checklist are ready |
 | Compatibility with ChatGPT / Claude / Gemini | **Not claimed.** The connection guides follow the official documentation and were not tried against the real products |
 | AI Chat calls to OpenAI / Anthropic / Gemini | **Never called a real service**; tested against a mock HTTP server only |
 | Tested Paper version | **None yet.** Targets the Paper 1.21.11 API; Paper 26.x is unverified |
@@ -40,7 +40,7 @@ Do not treat this as a finished release until those "not yet" items are done.
 
 ## Install (once you have a JAR)
 
-1. Build it on GitHub Actions (artifact `UniversalMinecraftMCP-jar`) or locally with `mvn -B -ntp package`
+1. Get it from the GitHub Actions run (artifact `UniversalMinecraftMCP-jar`) or build it locally with `mvn -B -ntp package`
    (Maven 3.9+, JDK 21). The result is `umcp-paper/target/UniversalMinecraftMCP.jar`.
 2. Copy it into the server's `plugins/` folder and start Paper. The plugin writes `plugins/UniversalMinecraftMCP/config.yml`
    and creates the first credentials.

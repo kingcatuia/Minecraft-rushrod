@@ -9,16 +9,16 @@ ai:claude sonnet 5.5 max
 
 ## Trạng thái hiện tại (đọc trước khi dùng)
 
-Dự án này **chưa được build thành file JAR và chưa từng chạy trên một server Paper thật**. Môi trường phát triển không tải được thư viện `paper-api`, nên mọi kiểm thử đến nay chạy trên bộ giả lập, không phải trên Paper. Bảng dưới đây ghi đúng những gì đã và chưa được kiểm chứng.
+Dự án này **đã build ra file JAR trên GitHub Actions** (Maven, `paper-api` thật, ngày 20-12-2026) nhưng **chưa từng chạy trên một server Paper thật**. Mọi kiểm thử chức năng đến nay chạy trên bộ giả lập, không phải trên Paper. Bảng dưới đây ghi đúng những gì đã và chưa được kiểm chứng.
 
 | Hạng mục | Tình trạng |
 |---|---|
 | Mã nguồn: lõi MCP, xác thực, `/umcp regenerate`, AI Chat, công cụ Minecraft, lệnh `/umcp` | Đã viết đầy đủ |
-| Lõi `umcp-core` (Java thuần, không phụ thuộc Minecraft) | Biên dịch không cảnh báo; có bộ test đơn vị và kịch bản E2E chạy bằng SDK MCP chính thức (Python, TypeScript) trên server giả lập. Số liệu: [docs/bao-cao-kiem-thu.md](docs/bao-cao-kiem-thu.md) |
-| Phần Paper: logic thuần (phân quyền lệnh, chính sách block/lệnh, cấu hình, luồng game thread...) | Có test đơn vị và kiểm tra đột biến |
-| Phần Paper: các lớp gọi trực tiếp Bukkit/Paper (`UmcpPlugin`, `UmcpCommand`, `PaperTools`, `ChatListener`...) | Mới biên dịch thử với bộ "khuôn" API tự viết; **chưa biên dịch với `paper-api` thật**, chưa chạy |
-| File `UniversalMinecraftMCP.jar` | **Chưa có.** Cách tạo: [docs/build-va-ci.md](docs/build-va-ci.md) |
-| 16 bài kiểm thử trên Paper thật + 12 bài của AI Chat | **Chưa làm.** Có phiếu kiểm thử từng bước để chạy: [docs/bao-cao-kiem-thu.md](docs/bao-cao-kiem-thu.md) |
+| Lõi `umcp-core` (Java thuần, không phụ thuộc Minecraft) | Biên dịch không cảnh báo; 194 test đơn vị và các kịch bản E2E bằng SDK MCP chính thức (Python 76/76, TypeScript 47/47) chạy xanh, kể cả trên GitHub Actions bằng Maven, nhưng trên server **giả lập**. Số liệu: [docs/bao-cao-kiem-thu.md](docs/bao-cao-kiem-thu.md) |
+| Phần Paper: logic thuần (phân quyền lệnh, chính sách block/lệnh, cấu hình, luồng game thread...) | 122 test đơn vị (xanh bằng Maven trên GitHub Actions) và kiểm tra đột biến |
+| Phần Paper: các lớp gọi trực tiếp Bukkit/Paper (`UmcpPlugin`, `UmcpCommand`, `PaperTools`, `ChatListener`...) | **Biên dịch được với `paper-api` 1.21.11 thật** (GitHub Actions); **chưa chạy lần nào** |
+| File `UniversalMinecraftMCP.jar` | **Đã build** trên GitHub Actions (mục *Artifacts* của lần chạy `build`, khoảng 414 KB); **chưa nạp vào Paper**. Cách lấy/tạo: [docs/build-va-ci.md](docs/build-va-ci.md) |
+| 16 bài kiểm thử trên Paper thật + 12 bài của AI Chat | **Chưa làm.** Có script tự động (chạy tay trên GitHub Actions, cần chính bạn đồng ý EULA của Minecraft) và phiếu kiểm thử từng bước: [docs/bao-cao-kiem-thu.md](docs/bao-cao-kiem-thu.md) |
 | Kết nối ChatGPT / Claude / Gemini | **Chưa thử với nền tảng thật.** Hướng dẫn dựa trên tài liệu chính thức, ghi rõ nguồn |
 | Gọi OpenAI / Anthropic / Gemini cho AI Chat | **Chưa gọi dịch vụ thật** (không có API key để thử); mới thử với máy chủ giả lập |
 | Phiên bản Paper đã kiểm thử | **Chưa có phiên bản nào.** Plugin biên dịch theo API Paper 1.21.11; Paper 26.x chưa kiểm chứng |

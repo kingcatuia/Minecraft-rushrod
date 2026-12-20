@@ -18,7 +18,7 @@ Plugin không cần plugin nào khác và không mang theo thư viện bên th�
 
 Tên file: `UniversalMinecraftMCP.jar` (không kèm số phiên bản).
 
-File này **chưa được build** trong môi trường phát triển. Xem [build-va-ci.md](build-va-ci.md) để tự build (`mvn -B package`) hoặc build bằng GitHub Actions.
+File này **đã được build** bằng Maven trên GitHub Actions (mục *Artifacts* của lần chạy `build`: `UniversalMinecraftMCP-jar`), nhưng **chưa từng được nạp vào server Paper thật**. Xem [build-va-ci.md](build-va-ci.md) để lấy từ GitHub hoặc tự build (`mvn -B package`).
 
 ## 3. Cài đặt
 

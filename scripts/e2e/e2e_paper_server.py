@@ -1273,7 +1273,8 @@ def summary(meta: dict, report: Path | None) -> int:
     for r in bad:
         log(f"  FAIL {r['spec']} {r['check']}  -- {r['detail'][:160]}")
     if report:
-        report.write_text(json.dumps({"meta": meta, "results": RESULTS}, indent=2, ensure_ascii=False), encoding="utf-8")
+        report.write_text(json.dumps({"meta": meta, "specs": SPEC, "extra": EXTRA, "results": RESULTS},
+                                     indent=2, ensure_ascii=False), encoding="utf-8")
         log(f"report written to {report}")
     return 1 if failed else 0
 

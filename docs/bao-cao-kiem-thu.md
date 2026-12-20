@@ -11,8 +11,8 @@ dấu hoàn thành**:
 | Việc | Tình trạng |
 |---|---|
 | Mã nguồn Java (lõi `umcp-core` + adapter `umcp-paper`) | Đã viết đủ. |
-| Build bằng Maven ra `UniversalMinecraftMCP.jar` | **Chưa.** Nơi viết mã không tải được `repo.maven.apache.org` và `repo.papermc.io` (proxy trả HTTP 403; thử lại lần cuối 20-12-2026). **Chưa có file JAR nào.** |
-| Chạy plugin trên server Paper thật | **Chưa lần nào.** Mã Paper chỉ từng được biên dịch thử với lớp giả tự viết, không phải `paper-api` thật. |
+| Build bằng Maven ra `UniversalMinecraftMCP.jar` | **Đã build thành công trên GitHub Actions (20-12-2026):** `mvn -B -ntp package` xanh, JAR khoảng 414 KB (mục 2.1). Nơi viết mã vẫn không tải được `repo.maven.apache.org` và `repo.papermc.io` (proxy trả HTTP 403), nên JAR lấy từ mục *Artifacts* của lần chạy trên GitHub. |
+| Chạy plugin trên server Paper thật | **Chưa lần nào.** Mã Paper đã biên dịch được với `paper-api` 1.21.11 thật, nhưng JAR chưa từng được nạp vào một server. |
 | 16 mục kiểm thử thực tế (mục 10 của đặc tả) | **0/16 chạy trên Paper.** Mỗi mục có bản mô phỏng ở lõi (mục 3), và có script tự động chờ chạy (mục 6). |
 | 12 mục kiểm thử AI Chat | **0/12 chạy thật.** Logic có test với AI giả lập; chưa gọi dịch vụ AI thật, chưa có người chơi thật (mục 4). |
 | Tương thích ChatGPT / Claude / Gemini | **Không tuyên bố.** Hướng dẫn kết nối dựa trên tài liệu chính thức đã đọc, chưa thử thật. |
@@ -31,9 +31,27 @@ Mọi kết quả "OK" bên dưới là kết quả thật của lần chạy th
   trình Java riêng. Đó là hai bản cài đặt máy khách độc lập, **không phải** các nền tảng AI khác nhau.
 
 Môi trường chạy: JDK 21 (`javac --release 21 -Xlint:all`), JUnit 4.13.2, Python 3.13.18 + `mcp` 2.3.0 + `httpx2` 2.13.1,
-Node 22.23.5 + `@modelcontextprotocol/sdk` 1.32.2. **Không** dùng Maven (không tải được kho).
+Node 22.23.5 + `@modelcontextprotocol/sdk` 1.32.2: đó là môi trường **cục bộ** (mục 2.2), **không** dùng Maven vì không tải
+được kho. Trên GitHub Actions (mục 2.1): Ubuntu, Temurin 21, Maven + Surefire 3.5.2, Python 3.13.18 + `mcp` 2.3.0, Node 22 +
+`@modelcontextprotocol/sdk` 1.32.2.
 
-## 2. Kết quả lần chạy lại mới nhất (19-12-2026, 17:15-17:17 giờ Việt Nam)
+## 2. Kết quả
+
+### 2.1. Trên GitHub Actions bằng Maven (20-12-2026; hai lần chạy đầu đều xanh)
+
+| Bước | Kết quả |
+|---|---|
+| `mvn -B -ntp package` | **BUILD SUCCESS** (47,6 giây). `umcp-core`: 75 file nguồn + 13 file test; `umcp-paper`: 26 file nguồn + 11 file test, biên dịch `release 21` với `paper-api` 1.21.11-R0.1-SNAPSHOT thật |
+| Test đơn vị lõi (Surefire) | **194 OK**, 0 lỗi, 0 bỏ qua, đủ 10 lớp |
+| Test phần Paper (Surefire) | **122 OK**, 0 lỗi, 0 bỏ qua, đủ 10 lớp. Không lớp hỗ trợ nào (`TestSupport`, `HarnessMain`, `MiniYaml`) bị chạy nhầm thành test |
+| JAR | `umcp-paper/target/UniversalMinecraftMCP.jar`, 414 144 byte, có `plugin.yml`, `config.yml`, `UmcpPlugin.class`, `UmcpCore.class` |
+| E2E với SDK Python chính thức | **76/76** |
+| E2E với SDK TypeScript chính thức | **47/47** |
+
+Số test trùng khớp với lần chạy cục bộ bằng `javac` + JUnit (mục 2.2), tức là Maven chạy đúng cùng những test đó. Lưu ý
+như mọi chỗ khác: đây vẫn là kiểm thử mô phỏng, không phải Paper.
+
+### 2.2. Cục bộ bằng `javac` + JUnit (19-12-2026, 17:15-17:17 giờ Việt Nam)
 
 | Bộ kiểm thử | Kết quả | Phạm vi |
 |---|---|---|
@@ -55,7 +73,7 @@ Cột "Paper thật" luôn là **Chưa**. Cột "Script" là mã kiểm tra củ
 
 | # | Mục | Bằng chứng mô phỏng đã có | Paper thật | Script |
 |---|---|---|---|---|
-| 1 | Plugin khởi động trên Paper Server | `PersistenceTest.theSelfTestRunsRealChecksAndPassesOnAHealthyServer` (lõi khởi động + `/umcp test` ở lõi); `ConfigFileTest` nạp `config.yml` mẫu | **Chưa** (không có JAR) | S01 |
+| 1 | Plugin khởi động trên Paper Server | `PersistenceTest.theSelfTestRunsRealChecksAndPassesOnAHealthyServer` (lõi khởi động + `/umcp test` ở lõi); `ConfigFileTest` nạp `config.yml` mẫu | **Chưa** (JAR đã build nhưng chưa nạp vào Paper) | S01 |
 | 2 | Tạo Endpoint và Token ban đầu | `GatewayAuthTest.firstRunCreatesCredentialsAndStoresOnlyHashes`, `RotationTest.tokensAndEndpointIdsAreRandomAndLong`, `PersistenceTest.credentialFilesArePrivateOnPosixFileSystems`, `exportFileHoldsTokenBrieflyAndPrivately`, `statusAndUrlsShownOnTheConsoleNeverContainSecrets` | **Chưa** | S02 |
 | 3 | Kết nối MCP | E2E Python (Streamable HTTP, SSE, kỷ nguyên mới) và TypeScript (Streamable HTTP, SSE) | **Chưa** | S03 |
 | 4 | MCP initialize | `ProtocolTest.initializeAdvertisesServerInfoToolsAndInstructions`, `olderClientsGetTheirOwnProtocolVersionAndUnknownOnesGetOurs`, `modernStatelessEraWorksWithoutASession` | **Chưa** | S04 |
@@ -197,9 +215,10 @@ câu dựa trên câu trước. 10. `/umcp chat provider <id>` đổi nhà cung 
 
 ## 8. Điểm mù đã biết
 
-- `paper-api` thật chưa từng được biên dịch cùng; mọi chỗ gọi Bukkit/Paper chưa được kiểm tra (chỉ có lớp giả tự viết).
-- `mvn package` và Surefire chưa từng chạy: tên lớp test có khớp mẫu của Surefire không, `TestSupport`/`HarnessMain` có bị
-  nhầm thành test không là chưa biết.
+- Mã Paper **biên dịch được** với `paper-api` thật (chữ ký các hàm Bukkit/Paper tồn tại), nhưng **chưa chạy**: mọi chỗ gọi
+  Bukkit/Paper chưa được kiểm tra hành vi. `paper-api` là bản SNAPSHOT nên kết quả biên dịch có thể đổi theo thời gian.
+- Maven/Surefire đã chạy trên CI và nhặt đúng các lớp test (194 + 122), nhưng chỉ trên Linux với Temurin 21; Windows và các
+  JDK khác chưa thử.
 - Hành vi bộ lắng nghe chat (`@ai` bị hủy sự kiện ở mức ưu tiên thấp nhất; plugin khác có thấy không) chưa kiểm chứng.
 - Nhịp tick thật (TPS) dưới tải chưa đo. Mọi kiểm thử "không treo" dùng luồng chính giả.
 - Lớp TLS tích hợp sẵn, hành vi sau reverse proxy thật (`trusted-proxies`), SSE bị kẹt khi máy khách không đọc: chưa thử.

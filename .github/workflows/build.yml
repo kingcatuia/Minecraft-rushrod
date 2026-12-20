@@ -1,7 +1,8 @@
 # Universal Minecraft MCP Connector - build and tests.
 #
-# STATUS: this workflow has NEVER been run. It was written where neither Maven Central nor papermc.io could be
-# reached, so it could only be checked for YAML syntax. Expect to fix small things on the first run.
+# STATUS (20-12-2026): job "build" has run on GitHub and passed (Maven build, 194 + 122 unit tests, the two SDK
+# end-to-end runs). Jobs "paper-test" and "paper-26-compile" have NOT been run yet; the Paper test in particular has
+# never been run against a real Paper server.
 #
 # job "build"        runs on every push and pull request: Maven build + unit tests, then the end-to-end checks with
 #                    the OFFICIAL MCP SDKs (Python and TypeScript) against the real gateway in a separate process.
@@ -67,7 +68,9 @@ jobs:
         run: |
           jar=umcp-paper/target/UniversalMinecraftMCP.jar
           ls -l "$jar"
-          unzip -l "$jar" | grep -E "plugin.yml|config.yml|vn/uiacat/umcp/paper/UmcpPlugin.class|vn/uiacat/umcp/core/UmcpCore.class"
+          python3 scripts/ci/inspect_jar.py "$jar" \
+            --config umcp-paper/src/main/resources/config.yml \
+            --summary-file "$GITHUB_STEP_SUMMARY"
           sha256sum "$jar" | tee "$jar.sha256"
 
       - uses: actions/upload-artifact@v4
@@ -166,6 +169,17 @@ jobs:
             --accept-eula \
             --report "$RUNNER_TEMP/paper-e2e-report.json" \
             $extra
+
+      # The same files are uploaded below as an artifact, but an artifact has to be downloaded in the browser. This
+      # prints the important parts into the job log (tokens and endpoint ids masked) so the result can be read on the
+      # run page, and writes a table of S01-S16 to the run summary.
+      - name: Show the server log and the failed checks (secrets masked)
+        if: always()
+        run: |
+          python3 scripts/ci/show_paper_logs.py \
+            --workdir "$RUNNER_TEMP/paper-run" \
+            --report "$RUNNER_TEMP/paper-e2e-report.json" \
+            --summary-file "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1,12 +1,17 @@
 # Build, kiểm thử và CI
 
-> **Tình trạng thật:** dự án **chưa từng được build bằng Maven** và **chưa có file JAR nào**. Nơi mã nguồn được viết
-> không tải được Maven Central (`repo.maven.apache.org`) lẫn kho của Paper (`repo.papermc.io`) — máy chủ proxy của môi
-> trường đó từ chối cả hai (HTTP 403, kiểm tra lại lần cuối ngày 20-12-2026). Vì vậy không có `paper-api` thật để biên
-> dịch, và không có server Paper thật để chạy thử. Mọi con số kiểm thử trong tài liệu này và trong
-> [báo cáo kiểm thử](bao-cao-kiem-thu.md) đến từ lõi (`umcp-core`) biên dịch bằng `javac` thường, **không** phải từ Maven
-> và **không** phải từ Paper. File JAR sẽ có ngay khi chạy được lệnh build ở mục 2 trên một máy có Internet bình thường
-> (hoặc bằng workflow ở mục 5).
+> **Tình trạng thật (20-12-2026):** dự án **đã build thành công bằng Maven trên GitHub Actions** (repo
+> `kingcatuia/Minecraft-rushrod`; hai lần chạy đầu đều xanh). Lần build đó biên dịch với `paper-api` thật, chạy 194 test lõi
+> + 122 test phần Paper bằng Surefire, tạo `UniversalMinecraftMCP.jar` (khoảng 414 KB), rồi chạy hai bộ E2E bằng SDK MCP
+> chính thức (Python 76/76, TypeScript 47/47).
+>
+> **Nhưng** JAR đó **chưa từng được nạp vào một server Paper thật**: 16 mục kiểm thử của đặc tả và 12 mục của AI Chat
+> **chưa chạy trên Paper**. Build xanh chỉ chứng minh mã biên dịch được và các test mô phỏng đạt; nó không chứng minh
+> plugin chạy được trong game. Xem [báo cáo kiểm thử](bao-cao-kiem-thu.md).
+>
+> Môi trường nơi mã nguồn được viết vẫn không tải được Maven Central (`repo.maven.apache.org`) và kho của Paper
+> (`repo.papermc.io`): proxy ở đó trả HTTP 403 (kiểm tra lại ngày 20-12-2026). Vì vậy việc build chạy trên GitHub, và
+> JAR lấy từ mục *Artifacts* của lần chạy (xem mục 5) hoặc tự build bằng lệnh ở mục 2.
 
 ## 1. Cần gì
 
@@ -16,7 +21,8 @@
 | Maven | 3.9 trở lên | `mvn -v` để xem. |
 | Internet tới | `repo.maven.apache.org`, `repo.papermc.io` | kho Paper khai báo trong `umcp-paper/pom.xml`. |
 
-Mã được biên dịch với `paper-api` **1.21.11-R0.1-SNAPSHOT**; `plugin.yml` khai báo `api-version: '1.21'`.
+Mã được biên dịch với `paper-api` **1.21.11-R0.1-SNAPSHOT** (bản SNAPSHOT: nội dung có thể đổi theo thời gian, nên kết quả
+biên dịch ở một ngày khác có thể khác); `plugin.yml` khai báo `api-version: '1.21'`.
 
 ## 2. Build ra file JAR
 
@@ -27,15 +33,18 @@ mvn -B -ntp package
 Kết quả: `umcp-paper/target/UniversalMinecraftMCP.jar` (tên **không** kèm số phiên bản — theo quy ước của bạn). JAR chỉ
 đóng gói thêm `umcp-core` (shade); `paper-api` là `provided`, không nằm trong JAR.
 
-Kiểm tra nhanh JAR có đúng thứ cần có:
+Kiểm tra JAR có đúng thứ cần có (script chỉ dùng thư viện chuẩn của Python, in `[PASS]`/`[FAIL]` từng mục):
 
 ```bash
-unzip -l umcp-paper/target/UniversalMinecraftMCP.jar | grep -E "plugin.yml|config.yml|UmcpPlugin.class|UmcpCore.class"
+python3 scripts/ci/inspect_jar.py umcp-paper/target/UniversalMinecraftMCP.jar \
+  --config umcp-paper/src/main/resources/config.yml
 sha256sum umcp-paper/target/UniversalMinecraftMCP.jar
 ```
 
-Phải thấy `plugin.yml`, `config.yml`, `vn/uiacat/umcp/paper/UmcpPlugin.class` và `vn/uiacat/umcp/core/UmcpCore.class`.
-Nếu thấy thư mục `org/bukkit/` hay `io/papermc/` trong JAR thì cấu hình shade đang sai.
+Nó kiểm tra: file ZIP hợp lệ; có `plugin.yml`, `config.yml`, `UmcpPlugin` và `UmcpCore`; **không** có lớp của server
+(`org/bukkit/`, `io/papermc/`...) hay thư viện/lớp hỗ trợ test; mọi lớp đều Java 21 trở xuống; `plugin.yml` đã được Maven
+điền version và `main` trỏ tới lớp có thật; `config.yml` trong JAR giống hệt file trong mã nguồn. Script **không** chạy
+plugin — nó chỉ nhìn vào bên trong file.
 
 Chỉ chạy test, không đóng gói: `mvn -B -ntp test`. Chỉ lõi: `mvn -B -ntp -pl umcp-core test`.
 
@@ -43,10 +52,10 @@ Chỉ chạy test, không đóng gói: `mvn -B -ntp test`. Chỉ lõi: `mvn -B -
 
 | Bộ test | Cách chạy | Đã chạy chưa |
 |---|---|---|
-| Test đơn vị lõi (194 test) | `mvn -B -ntp -pl umcp-core test` | Đã chạy **bằng `javac` + JUnit**: 194 OK (lần chạy lại gần nhất: 19-12-2026). **Chưa chạy bằng Maven/Surefire.** |
-| Test phần Paper thuần (122 test) | `mvn -B -ntp -pl umcp-paper test` | Đã chạy bằng `javac` + JUnit, 122 OK. Các test này **không** nạp `paper-api`. **Chưa chạy bằng Maven.** |
-| End-to-end với SDK Python chính thức | `bash scripts/e2e/run-e2e.sh` (cần `pip install mcp`) | Đã chạy: 76/76 |
-| End-to-end với SDK TypeScript chính thức | `scripts/e2e/e2e_node_sdk.mjs` (xem đầu file) | Đã chạy: 47/47 |
+| Test đơn vị lõi (194 test) | `mvn -B -ntp -pl umcp-core test` | **Có**: Maven/Surefire trên GitHub Actions, 194 OK (20-12-2026); trước đó cũng chạy cục bộ bằng `javac` + JUnit. |
+| Test phần Paper thuần (122 test) | `mvn -B -ntp -pl umcp-paper test` | **Có**: Maven/Surefire trên GitHub Actions, 122 OK. Các test này **không** nạp server Paper; chúng chỉ kiểm tra phần logic không gọi Bukkit. |
+| End-to-end với SDK Python chính thức | `bash scripts/e2e/run-e2e.sh` (cần `pip install mcp`) | **Có**: 76/76 trên GitHub Actions và cục bộ |
+| End-to-end với SDK TypeScript chính thức | `scripts/e2e/e2e_node_sdk.mjs` (xem đầu file) | **Có**: 47/47 trên GitHub Actions và cục bộ |
 
 Phạm vi của hai bộ E2E: gateway thật chạy trong một tiến trình Java riêng, nói chuyện qua HTTP thật với SDK chính thức;
 nhưng công cụ là các `test_*` và "luồng chính của game" là một thread giả. **Đây không phải là Paper** và không nói gì
@@ -84,26 +93,35 @@ thủ công trong báo cáo.
 
 ## 5. GitHub Actions
 
-File `.github/workflows/build.yml` (chưa chạy lần nào — chỉ kiểm tra được cú pháp YAML):
+File `.github/workflows/build.yml`:
 
-| Job | Khi nào chạy | Làm gì |
-|---|---|---|
-| `build` | mỗi lần push / pull request | `mvn -B -ntp package` (kèm test đơn vị), in nội dung JAR, đưa JAR + sha256 lên mục Artifacts, chạy E2E với SDK Python và TypeScript chính thức trên chính các lớp Maven vừa build |
-| `paper-test` | **chạy tay** (Actions → *Build and test* → *Run workflow*), phải đánh dấu `run_paper_test` **và** `accept_eula` | tải Paper, chạy `e2e_paper_server.py`, đưa báo cáo + log (không có token) lên Artifacts |
-| `paper-26-compile` | chạy tay, đánh dấu `compile_for_paper_26` | thử biên dịch với API Paper 26.x (profile `paper-26`, JDK 25) |
+| Job | Khi nào chạy | Làm gì | Đã chạy chưa |
+|---|---|---|---|
+| `build` | mỗi lần push vào `main`/`master` và mỗi pull request | `mvn -B -ntp package` (kèm test đơn vị), kiểm tra bên trong JAR (`scripts/ci/inspect_jar.py`), đưa JAR + sha256 lên mục Artifacts, chạy E2E với SDK Python và TypeScript chính thức trên chính các lớp Maven vừa build | **Có**, xanh (20-12-2026) |
+| `paper-test` | **chạy tay** (Actions → *Build and test* → *Run workflow*), phải đánh dấu `run_paper_test` **và** `accept_eula` | tải Paper, chạy `e2e_paper_server.py`, in log server (đã che token) vào log của job và bảng kết quả S01-S16 vào trang tóm tắt của lần chạy, đưa báo cáo + log lên Artifacts | **Chưa** |
+| `paper-26-compile` | chạy tay, đánh dấu `compile_for_paper_26` | thử biên dịch với API Paper 26.x (profile `paper-26`, JDK 25) | **Chưa** |
 
-Các bước: tạo một repo GitHub trống cho dự án này, đẩy mã nguồn lên, mở tab **Actions**. JAR xuất hiện ở mục *Artifacts* của lần
-chạy `build` thành công. **Đừng dùng repo của dự án khác** (ví dụ `tysc`) — dự án này không liên quan tới chúng.
+**Lấy file JAR:** Actions → chọn một lần chạy `build` đã xanh → cuối trang, mục *Artifacts* → `UniversalMinecraftMCP-jar` (gồm
+`UniversalMinecraftMCP.jar` và file `.sha256`). Artifact được GitHub giữ có thời hạn (thường là 90 ngày, chỉnh được trong cài đặt repo). Trang tóm tắt của lần
+chạy cũng có bảng kết quả kiểm tra JAR.
+
+**Chạy kiểm thử trên Paper thật:** Actions → *Build and test* → *Run workflow* → đánh dấu `run_paper_test` và `accept_eula`
+(chỉ khi bạn đã đọc và đồng ý EULA của Minecraft) → *Run workflow*. Xem kết quả ở trang tóm tắt của lần chạy và ở log của bước
+*Show the server log and the failed checks*.
 
 Hộp `accept_eula` là một lựa chọn có chủ đích: workflow dừng với lỗi nếu bạn chạy `paper-test` mà không đánh dấu nó.
 
+Lưu ý khi đọc log hoặc artifact từ công cụ tự động: nhiều môi trường sandbox không cho tải file artifact (chúng nằm ở một
+máy chủ lưu trữ riêng), nhưng đọc được log của job. Vì thế mọi kết quả quan trọng đều được in ra log.
+
 ## 6. Những điều chưa biết (cần thử trên Paper thật)
 
-- Biên dịch với `paper-api` thật: **chưa**. Mã Paper chỉ mới biên dịch thử với các lớp giả tự viết (chỉ để bắt lỗi cú
-  pháp, không chứng minh khớp API thật).
+- Biên dịch với `paper-api` thật: **đã biên dịch được** (1.21.11-R0.1-SNAPSHOT, 20-12-2026). Điều này chỉ nói rằng chữ ký các
+  hàm Bukkit/Paper mà mã gọi tồn tại; nó không nói rằng chúng hoạt động đúng khi chạy.
 - Paper 26.x: profile `-P paper-26` (đặt `paper.api.version` là `[26.3.build,)`, cần JDK 25 để chạy Maven) **chưa thử**.
   `plugin.yml` khai báo `api-version: '1.21'`; chưa biết Paper 26.x có nạp được không.
 - `pause-when-empty-seconds`: tài liệu Paper nói tính năng này **tắt theo mặc định** vì "không tương thích với những gì
   plugin mong đợi khi không có người chơi". Nếu admin bật nó, chưa biết tool có còn chạy được khi server trống người —
   `--check-empty-pause` sinh ra để trả lời câu hỏi này. Cho đến khi có kết quả, đừng bật tính năng đó.
-- Script `e2e_paper_server.py` và workflow: viết rồi, chưa chạy với Paper/GitHub thật; lần chạy đầu có thể cần sửa.
+- Script `e2e_paper_server.py` (phần điều khiển server Paper): viết rồi, **chưa chạy với Paper thật**; lần chạy đầu có thể cần
+  sửa.
