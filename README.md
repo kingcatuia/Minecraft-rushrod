@@ -3,6 +3,7 @@
 Plugin Java (Paper) nối các nền tảng AI với server Minecraft qua giao thức **MCP**, bằng một **Endpoint URL + Access Token** mà admin xem, đổi và thu hồi được ngay trong game. Ngoài ra người chơi có thể gõ `@ai <câu hỏi>` trong chat để nói chuyện với AI và nhờ AI thao tác trên server.
 
 Tác giả: **King Cat Uia** (cộng đồng UIA CAT). English summary: [README.en.md](README.en.md).
+ai:claude sonnet 5.5 max
 
 ---
 
