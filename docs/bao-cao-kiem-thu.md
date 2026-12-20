@@ -37,19 +37,21 @@ Node 22.23.5 + `@modelcontextprotocol/sdk` 1.32.2: đó là môi trường **c�
 
 ## 2. Kết quả
 
-### 2.1. Trên GitHub Actions bằng Maven (20-12-2026; hai lần chạy đầu đều xanh)
+### 2.1. Trên GitHub Actions bằng Maven (20-12-2026; ba lần chạy đầu đều xanh)
 
 | Bước | Kết quả |
 |---|---|
 | `mvn -B -ntp package` | **BUILD SUCCESS** (47,6 giây). `umcp-core`: 75 file nguồn + 13 file test; `umcp-paper`: 26 file nguồn + 11 file test, biên dịch `release 21` với `paper-api` 1.21.11-R0.1-SNAPSHOT thật |
 | Test đơn vị lõi (Surefire) | **194 OK**, 0 lỗi, 0 bỏ qua, đủ 10 lớp |
 | Test phần Paper (Surefire) | **122 OK**, 0 lỗi, 0 bỏ qua, đủ 10 lớp. Không lớp hỗ trợ nào (`TestSupport`, `HarnessMain`, `MiniYaml`) bị chạy nhầm thành test |
-| JAR | `umcp-paper/target/UniversalMinecraftMCP.jar`, 414 144 byte, có `plugin.yml`, `config.yml`, `UmcpPlugin.class`, `UmcpCore.class` |
+| JAR | `umcp-paper/target/UniversalMinecraftMCP.jar`, 414 144 byte, 190 tệp (183 lớp, toàn bộ bytecode Java 21). `scripts/ci/inspect_jar.py` (lần chạy thứ ba, commit `415997b`): **16/16 kiểm tra đạt** — ZIP hợp lệ; có `plugin.yml`, `config.yml`, `UmcpPlugin`, `UmcpCore`; không đóng gói lớp của server (`org.bukkit`, `io.papermc`...) hay lớp/thư viện test; `plugin.yml` đã được điền version `1.0.0` và `main` trỏ tới lớp có thật; `config.yml` trong JAR giống hệt bản nguồn |
 | E2E với SDK Python chính thức | **76/76** |
 | E2E với SDK TypeScript chính thức | **47/47** |
 
-Số test trùng khớp với lần chạy cục bộ bằng `javac` + JUnit (mục 2.2), tức là Maven chạy đúng cùng những test đó. Lưu ý
-như mọi chỗ khác: đây vẫn là kiểm thử mô phỏng, không phải Paper.
+Số test trùng khớp với lần chạy cục bộ bằng `javac` + JUnit (mục 2.2), tức là Maven chạy đúng cùng những test đó. Mỗi lần
+build cho JAR cùng kích thước nhưng **sha256 khác nhau** (dấu thời gian trong file ZIP): hãy dùng sha256 của chính file bạn
+tải, ghi trong file `.sha256` cạnh nó. Lưu ý như mọi chỗ khác: đây vẫn là kiểm thử mô phỏng, không phải Paper; "JAR đạt 16/16"
+chỉ nói về nội dung file, không nói plugin chạy được.
 
 ### 2.2. Cục bộ bằng `javac` + JUnit (19-12-2026, 17:15-17:17 giờ Việt Nam)
 

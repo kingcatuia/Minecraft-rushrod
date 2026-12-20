@@ -1,8 +1,8 @@
 # Universal Minecraft MCP Connector - build and tests.
 #
-# STATUS (20-12-2026): job "build" has run on GitHub and passed (Maven build, 194 + 122 unit tests, the two SDK
-# end-to-end runs). Jobs "paper-test" and "paper-26-compile" have NOT been run yet; the Paper test in particular has
-# never been run against a real Paper server.
+# STATUS (20-12-2026): job "build" has run on GitHub and passed (Maven build, 194 + 122 unit tests, JAR inspection, the
+# two SDK end-to-end runs). Job "paper-26-compile" has run once and passed. Job "paper-test" has NOT been run yet: the
+# plugin has never run on a real Paper server.
 #
 # job "build"        runs on every push and pull request: Maven build + unit tests, then the end-to-end checks with
 #                    the OFFICIAL MCP SDKs (Python and TypeScript) against the real gateway in a separate process.
@@ -207,5 +207,12 @@ jobs:
           java-version: "25"
           cache: maven
 
+      # dependency:tree after package prints which paper-api version the range [26.3.build,) really resolved to
       - name: Compile and package against the Paper 26.x API (profile paper-26)
-        run: mvn -B -ntp -P paper-26 package
+        run: mvn -B -ntp -P paper-26 package dependency:tree -Dincludes=io.papermc.paper:paper-api
+
+      - name: Look inside the JAR built against Paper 26.x
+        run: |
+          python3 scripts/ci/inspect_jar.py umcp-paper/target/UniversalMinecraftMCP.jar \
+            --config umcp-paper/src/main/resources/config.yml \
+            --summary-file "$GITHUB_STEP_SUMMARY"

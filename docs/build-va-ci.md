@@ -1,7 +1,7 @@
 # Build, kiểm thử và CI
 
 > **Tình trạng thật (20-12-2026):** dự án **đã build thành công bằng Maven trên GitHub Actions** (repo
-> `kingcatuia/Minecraft-rushrod`; hai lần chạy đầu đều xanh). Lần build đó biên dịch với `paper-api` thật, chạy 194 test lõi
+> `kingcatuia/Minecraft-rushrod`; ba lần chạy đầu đều xanh). Lần build đó biên dịch với `paper-api` thật, chạy 194 test lõi
 > + 122 test phần Paper bằng Surefire, tạo `UniversalMinecraftMCP.jar` (khoảng 414 KB), rồi chạy hai bộ E2E bằng SDK MCP
 > chính thức (Python 76/76, TypeScript 47/47).
 >
