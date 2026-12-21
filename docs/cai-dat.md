@@ -1,6 +1,6 @@
 # Cài đặt
 
-> **Trạng thái:** hướng dẫn này mô tả cách plugin được thiết kế để cài và chạy. Plugin **chưa từng được chạy trên server Paper thật** (xem [bao-cao-kiem-thu.md](bao-cao-kiem-thu.md)); nếu gặp khác biệt so với mô tả ở đây, hãy tin server của bạn hơn tài liệu và báo lại.
+> **Trạng thái:** plugin đã chạy trên **Paper 1.21.11** trong CI (16 mục kiểm thử của đặc tả đạt; xem [bao-cao-kiem-thu.md](bao-cao-kiem-thu.md)), nhưng chưa có người chơi thật nào thử trong game, và phần `@ai` chưa chạy trên Paper. Nếu gặp khác biệt so với mô tả ở đây, hãy tin server của bạn hơn tài liệu và báo lại.
 
 ## 1. Yêu cầu
 
@@ -18,7 +18,7 @@ Plugin không cần plugin nào khác và không mang theo thư viện bên th�
 
 Tên file: `UniversalMinecraftMCP.jar` (không kèm số phiên bản).
 
-File này **đã được build** bằng Maven trên GitHub Actions (mục *Artifacts* của lần chạy `build`: `UniversalMinecraftMCP-jar`), nhưng **chưa từng được nạp vào server Paper thật**. Xem [build-va-ci.md](build-va-ci.md) để lấy từ GitHub hoặc tự build (`mvn -B package`).
+File này **đã được build** bằng Maven trên GitHub Actions (mục *Artifacts* của lần chạy `build`: `UniversalMinecraftMCP-jar`) và đã được nạp vào Paper 1.21.11 trong CI. Xem [build-va-ci.md](build-va-ci.md) để lấy từ GitHub hoặc tự build (`mvn -B package`).
 
 ## 3. Cài đặt
 

@@ -1,8 +1,9 @@
 # Universal Minecraft MCP Connector - build and tests.
 #
-# STATUS (20-12-2026): job "build" has run on GitHub and passed (Maven build, 194 + 122 unit tests, JAR inspection, the
-# two SDK end-to-end runs). Job "paper-26-compile" has run once and passed. Job "paper-test" has NOT been run yet: the
-# plugin has never run on a real Paper server.
+# STATUS (21-12-2026): job "build" has run on GitHub and passed (Maven build, 194 + 122 unit tests, JAR inspection, the
+# two SDK end-to-end runs). Job "paper-26-compile" has run once and passed. Job "paper-test" has run once on Paper
+# 1.21.11 build 133 and passed (S01-S16, 113 checks, run 50698601232). That run had no real player: no in-game chat, no
+# in-game permissions.
 #
 # job "build"        runs on every push and pull request: Maven build + unit tests, then the end-to-end checks with
 #                    the OFFICIAL MCP SDKs (Python and TypeScript) against the real gateway in a separate process.

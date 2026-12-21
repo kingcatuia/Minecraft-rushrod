@@ -1,24 +1,25 @@
 # Báo cáo kiểm thử
 
-Universal Minecraft MCP Connector · tác giả **King Cat Uia** · cập nhật 20-12-2026
+Universal Minecraft MCP Connector · tác giả **King Cat Uia** · cập nhật 21-12-2026
 
 ## 0. Đọc trước: dự án CHƯA hoàn thành
 
 Chính bạn đã yêu cầu: *"Không đánh dấu hoàn thành chỉ dựa trên kiểm thử tĩnh"*, *"Không đánh dấu hoàn thành nếu chưa
-build thành công"*, *"Không tuyên bố hoàn thành nếu chưa kiểm thử trên Paper Server thật"*. Vì vậy dự án **chưa được đánh
-dấu hoàn thành**:
+build thành công"*, *"Không tuyên bố hoàn thành nếu chưa kiểm thử trên Paper Server thật"*. Plugin nay **đã build và đã
+chạy trên một server Paper thật** (16/16 mục của đặc tả, mục 2.3), nhưng phần AI Chat (mục 13 của đặc tả) **chưa được kiểm
+thử trên Paper**, nên dự án **chưa được đánh dấu hoàn thành**:
 
 | Việc | Tình trạng |
 |---|---|
 | Mã nguồn Java (lõi `umcp-core` + adapter `umcp-paper`) | Đã viết đủ. |
-| Build bằng Maven ra `UniversalMinecraftMCP.jar` | **Đã build thành công trên GitHub Actions (20-12-2026):** `mvn -B -ntp package` xanh, JAR khoảng 414 KB (mục 2.1). Nơi viết mã vẫn không tải được `repo.maven.apache.org` và `repo.papermc.io` (proxy trả HTTP 403), nên JAR lấy từ mục *Artifacts* của lần chạy trên GitHub. |
-| Chạy plugin trên server Paper thật | **Chưa lần nào.** Mã Paper đã biên dịch được với `paper-api` 1.21.11 thật, nhưng JAR chưa từng được nạp vào một server. |
-| 16 mục kiểm thử thực tế (mục 10 của đặc tả) | **0/16 chạy trên Paper.** Mỗi mục có bản mô phỏng ở lõi (mục 3), và có script tự động chờ chạy (mục 6). |
-| 12 mục kiểm thử AI Chat | **0/12 chạy thật.** Logic có test với AI giả lập; chưa gọi dịch vụ AI thật, chưa có người chơi thật (mục 4). |
+| Build bằng Maven ra `UniversalMinecraftMCP.jar` | **Đã build thành công trên GitHub Actions (20-12-2026 và các lần sau):** `mvn -B -ntp package` xanh, JAR khoảng 414 KB (mục 2.1). Nơi viết mã không tải được `repo.maven.apache.org` và `repo.papermc.io` (proxy trả HTTP 403), nên JAR lấy từ mục *Artifacts* của lần chạy trên GitHub. |
+| Chạy plugin trên server Paper thật | **Đã chạy một lần (21-12-2026)** trên Paper **1.21.11 build 133** (Temurin 21.0.13, GitHub Actions): plugin nạp được, phục vụ MCP, tắt và bật lại sạch (mục 2.3). Giới hạn: máy chủ chạy không giao diện, chế độ offline, thế giới phẳng, **chưa có người chơi thật vào**; chưa thử Paper 26.x. |
+| 16 mục kiểm thử thực tế (mục 10 của đặc tả) | **16/16 đạt trên Paper 1.21.11** (113 kiểm tra, 0 lỗi; mục 2.3 và 3). Các giới hạn nằm ngay trong từng mục. |
+| 12 mục kiểm thử AI Chat | **Chưa chạy trên Paper.** Logic có test với AI giả lập; chưa gọi dịch vụ AI thật, chưa có người chơi vào server thật (mục 4). |
 | Tương thích ChatGPT / Claude / Gemini | **Không tuyên bố.** Hướng dẫn kết nối dựa trên tài liệu chính thức đã đọc, chưa thử thật. |
 
-Mọi kết quả "OK" bên dưới là kết quả thật của lần chạy thật — nhưng của **kiểm thử mô phỏng**. Chúng cho thấy logic của lõi
-đúng với những gì test kiểm tra; chúng **không** chứng minh plugin chạy được trên Paper.
+Các kết quả ở mục 2.1 và 2.2 là của **kiểm thử mô phỏng**: chúng cho thấy logic của lõi đúng với những gì test kiểm tra,
+nhưng không tự chứng minh plugin chạy được trên Paper. Bằng chứng chạy trên Paper nằm riêng ở mục 2.3.
 
 ## 1. Thuật ngữ: "mô phỏng" nghĩa là gì
 
@@ -69,28 +70,68 @@ Báo cáo JSON của hai bộ E2E ghi sẵn phạm vi: *"... against the real ga
 NOT a Paper server test; no AI platform was involved"*. Một dòng log `Session termination failed: 404` xuất hiện trong lúc
 chạy E2E Python là bình thường: SDK cố đóng một phiên mà gateway đã chủ động cắt sau regenerate.
 
+### 2.3. Trên server Paper thật (21-12-2026, GitHub Actions, job `paper-test`)
+
+Lần chạy 50698601232 (commit `31ad624`, khởi chạy tay với `run_paper_test`, `accept_eula`, Paper `1.21.11`, Java 21): job
+`paper-test` **xanh**, mất 1 phút 15 giây. Bạn đã đồng ý EULA của Minecraft cho các lần chạy này (trả lời "Đồng ý, hãy chạy").
+
+| Thứ | Giá trị |
+|---|---|
+| Server | Paper **1.21.11 build 133** (tải bằng API Fill của PaperMC, đã kiểm sha256), Temurin 21.0.13 |
+| JAR | đúng file `UniversalMinecraftMCP.jar` do job `build` của **cùng lần chạy** tạo ra |
+| Cách chạy | `scripts/e2e/e2e_paper_server.py`: Paper thật, console thật, HTTP thật tới plugin; SDK MCP Python chính thức làm một client |
+| Kết quả | **S01-S16 đều đạt: 113 kiểm tra đạt, 0 lỗi** (S01 15, S02 9, S03 2, S04 1, S05 3, S06 21, S07 2, S08 7, S09 11, S10 8, S11 3, S12 6, S13 9, S14 8, S15 5, S16 3) |
+| Dòng `ERROR` của server | 4 dòng `No key layers in MapLike[{}]` do chính Minecraft in khi nạp thế giới phẳng mà script tạo (tạp âm của môi trường thử, không phải của plugin). Không có ngoại lệ hay cảnh báo nào của plugin, ngoài cảnh báo khóa địa chỉ do bài "token sai" cố ý gây ra. |
+
+Những điều lần chạy này đã chứng minh (đều đối chiếu với **chính server**, không với bản giả):
+
+- `server_info` trả Paper `1.21.11-133-55000b1`, khớp dòng log khởi động; `list_players` khớp lệnh `list` của server;
+  `get_block` ở đáy thế giới ra `minecraft:bedrock` và khớp `execute if block` của server.
+- Tham số sai, tool lạ, tool của nhóm đang tắt, người chơi không online: đều là lỗi tool, server vẫn trả lời; `run_command` bị từ chối.
+- Xác thực: không/sai/cắt ngắn token → 401 kèm `WWW-Authenticate`; endpoint sai → 404; token trong query string không được nhận;
+  sai liên tục thì khóa địa chỉ (429) mà client khác không bị ảnh hưởng.
+- Regenerate `all`/`token`/`endpoint` và `revoke all` qua console: credentials cũ bị từ chối (kể cả trộn cũ-mới), luồng SSE
+  đang mở bị server đóng, **session ID cũ chết dù gửi kèm credentials mới hợp lệ**, `umcp sessions` không còn client cũ,
+  `credentials.json` không chứa token nào.
+- `umcp restart` giữ nguyên credentials và cắt phiên cũ. Dừng hẳn Paper (mã thoát 0, plugin `Disabling`, cổng đóng), đổi
+  `server.port` sang 46339 rồi khởi động lại: cùng token + endpoint dùng được, credentials nạp từ đĩa, 4 bộ credentials cũ vẫn chết.
+- Luồng phê duyệt của gateway ngoài với `set_time`: lần gọi đầu không chạy, `umcp pending` liệt kê, `umcp confirm`, chạy đúng
+  một lần, và `time query daytime` của server khớp.
+- 8 client song song mỗi client một phiên; 10 client × 20 lần gọi trong 1,2 giây: thành công 200, bận 0, lỗi 0; console luôn trả
+  lời (3 lần hỏi, chậm nhất 0,22 giây); watchdog của Paper không kích hoạt; 0 cảnh báo `Can't keep up`; TPS 20,02 sau tải.
+- Không token và không endpoint id nào xuất hiện trong console hay bất kỳ file log nào của cả lần chạy; `audit.log` ghi các
+  thay đổi credentials.
+
+**Lần chạy này KHÔNG chứng minh:** chưa có người chơi thật vào server (`online_players` luôn là 0, chế độ offline, thế giới
+phẳng do script tạo); chỉ nhóm `read` và `set_time` (qua phê duyệt) được chạy, còn `set_weather`, `set_block`, `fill_blocks`, nhóm
+`player` chưa; quyền trong game (Bukkit permission, LuckPerms), gợi ý Tab, lệnh `/umcp` do người chơi gõ chưa; TLS tích hợp và
+reverse proxy thật chưa; mục 16 là 8 client thô + SDK chính thức chứ **không** phải nhiều nền tảng AI; máy CI chậm hơn và
+trống hơn một server thật nên TPS 20 không nói gì về server đông người; Paper 26.x và `pause-when-empty` (X01) chưa chạy; chỉ
+có **một** lần chạy, chưa lặp lại nhiều lần.
+
 ## 3. 16 mục kiểm thử bắt buộc (mục 10 của đặc tả)
 
-Cột "Paper thật" luôn là **Chưa**. Cột "Script" là mã kiểm tra của `scripts/e2e/e2e_paper_server.py` (mục 6), chưa chạy.
+Cột "Paper thật" là kết quả lần chạy 21-12-2026 (mục 2.3); cột "Script" là mã kiểm tra tương ứng trong
+`scripts/e2e/e2e_paper_server.py` (mục 6). Mỗi ô nêu luôn điều chưa được kiểm tra.
 
-| # | Mục | Bằng chứng mô phỏng đã có | Paper thật | Script |
+| # | Mục | Bằng chứng mô phỏng đã có | Paper thật (21-12-2026) | Script |
 |---|---|---|---|---|
-| 1 | Plugin khởi động trên Paper Server | `PersistenceTest.theSelfTestRunsRealChecksAndPassesOnAHealthyServer` (lõi khởi động + `/umcp test` ở lõi); `ConfigFileTest` nạp `config.yml` mẫu | **Chưa** (JAR đã build nhưng chưa nạp vào Paper) | S01 |
-| 2 | Tạo Endpoint và Token ban đầu | `GatewayAuthTest.firstRunCreatesCredentialsAndStoresOnlyHashes`, `RotationTest.tokensAndEndpointIdsAreRandomAndLong`, `PersistenceTest.credentialFilesArePrivateOnPosixFileSystems`, `exportFileHoldsTokenBrieflyAndPrivately`, `statusAndUrlsShownOnTheConsoleNeverContainSecrets` | **Chưa** | S02 |
-| 3 | Kết nối MCP | E2E Python (Streamable HTTP, SSE, kỷ nguyên mới) và TypeScript (Streamable HTTP, SSE) | **Chưa** | S03 |
-| 4 | MCP initialize | `ProtocolTest.initializeAdvertisesServerInfoToolsAndInstructions`, `olderClientsGetTheirOwnProtocolVersionAndUnknownOnesGetOurs`, `modernStatelessEraWorksWithoutASession` | **Chưa** | S04 |
-| 5 | tools/list | `ProtocolTest.toolListComesFromTheLiveRegistryAndFollowsThePolicy`, `listedToolsCarrySchemasAndTheApprovalArgumentOnlyWhereNeeded`; `ToolLogicTest` (định nghĩa tool, chú thích `readOnlyHint`...) | **Chưa** (danh sách tool Minecraft thật chưa từng được liệt kê) | S05 |
-| 6 | tools/call | `ProtocolTest.toolsRunOnTheGameThreadAndReturnRealResults`, `badArgumentsAreRejectedBeforeTheToolRuns`, `ApprovalTest` (9), `ToolLogicTest` (32, phần logic không cần Bukkit) | **Chưa**: không tool Minecraft thật nào từng chạy | S06 |
-| 7 | Xác thực Token | `GatewayAuthTest.correctTokenAndEndpointAreAccepted`, `bearerSchemeIsCaseInsensitiveButTheTokenIsNot`; E2E "authentication" (6 + 6) và `endpoint-secret` (10); `RotationTest.bothModeNeedsTheTokenAndTheEndpoint` | **Chưa** | S07 |
-| 8 | Token sai | `GatewayAuthTest.missingWrongTokenAndWrongEndpointAreRefused`, `repeatedWrongTokensLockTheAddressOutEvenForTheRightToken`, `guessingEndpointIdsIsCountedAndLocksTheGuesserOut`, `requestsWithoutAnyCredentialDoNotCountAsGuesses`, `lockoutFollowsTheForwardedClientOnlyBehindATrustedProxy`, `aForgedForwardedForHeaderIsIgnoredWithoutATrustedProxy` | **Chưa** (kể cả hành vi sau một reverse proxy thật) | S08 |
-| 9 | Regenerate Token | `RotationTest.regenerateAllKillsOldTokenEndpointSessionsAndStreams`, `regenerateTokenKeepsTheEndpointButKillsTheOldToken`, `regenerateEndpointMovesTheUrlButKeepsTheToken`, `aFailedWriteLeavesTheOldCredentialsActive`, `aRequestThatStartedUnderOldCredentialsIsDiscarded`; E2E regenerate (15 + 10 + 8 và TS 10 + 10) | **Chưa** (lệnh `/umcp regenerate` trên console/người chơi thật chưa chạy) | S09 |
-| 10 | Thu hồi Token cũ | `RotationTest.revokeRefusesEverythingUntilNewCredentialsAreCreated`; E2E revoke | **Chưa** | S10 |
-| 11 | Token cũ không thể kết nối lại | `RotationTest.aRevokedTokenStaysRevokedAfterARestart`, `aRevokedEndpointStaysGoneAfterARestart`; E2E "old token + old endpoint → 4xx", "old token + new endpoint → 401", SDK không kết nối được bằng credentials cũ | **Chưa** | S11 |
-| 12 | Ngắt session cũ | `RotationTest.regenerateAllKillsOldTokenEndpointSessionsAndStreams`; E2E "regenerate chỉ token cắt phiên đang mở" (10): máy khách Streamable HTTP, SSE và SDK đã xác thực đều bị cắt | **Chưa** | S12 |
-| 13 | Khởi động lại server | `PersistenceTest.restartKeepsTheTokenAndEndpointButNotTheSessions`, `regeneratedCredentialsArePersistedAcrossRestarts`; E2E restart (8 + 3). Lưu ý: khởi động lại **gateway**, không phải server Minecraft | **Chưa** | S13 |
-| 14 | Dữ liệu cấu hình được lưu | `PersistenceTest` (10), `ConfigFileTest` (11), `ConfigCheckTest` (11), `AtomicWriteTest` (10: ghi nguyên tử, giữ quyền tệp), `MiniYamlTest` (8) | **Chưa** (việc Bukkit ghi lại `config.yml` có giữ chú thích không là chưa kiểm chứng) | S14 |
-| 15 | Server không treo khi AI gọi tools | `ConcurrencyTest.slowToolCallsDoNotStallTheGameThread`, `aStalledMainThreadTimesOutAndTheGatewayStaysResponsive`, `aFloodOfAnonymousRequestsDoesNotBreakTheServer`; `GameThreadTest` (8) — tất cả với **luồng chính giả**, chưa với vòng lặp tick 20 TPS thật | **Chưa** | S15, X01 |
-| 16 | Nhiều AI client (nếu có môi trường) | `ConcurrencyTest.manyClientsAtOnceEachKeepTheirOwnSession`, `sseStreamsPerAddressAreCapped`; E2E 8 client song song; hai SDK chính thức độc lập | **Chưa** (và chưa có nền tảng AI thật nào được thử) | S16 |
+| 1 | Plugin khởi động trên Paper Server | `PersistenceTest.theSelfTestRunsRealChecksAndPassesOnAHealthyServer` (lõi khởi động + `/umcp test` ở lõi); `ConfigFileTest` nạp `config.yml` mẫu | **ĐẠT** (S01, 15/15): Paper in `Enabling UniversalMinecraftMCP`, không lỗi nạp, `plugins` thấy plugin, cổng MCP nghe, `/umcp test` không có FAIL, JAR không gói lớp Paper | S01 |
+| 2 | Tạo Endpoint và Token ban đầu | `GatewayAuthTest.firstRunCreatesCredentialsAndStoresOnlyHashes`, `RotationTest.tokensAndEndpointIdsAreRandomAndLong`, `PersistenceTest.credentialFilesArePrivateOnPosixFileSystems`, `exportFileHoldsTokenBrieflyAndPrivately`, `statusAndUrlsShownOnTheConsoleNeverContainSecrets` | **ĐẠT** (S02, 9/9): `umcp export` ra file quyền 600; token `umcp_` + 43 ký tự, endpoint 24 ký tự; `credentials.json` không chứa token (quyền 600); console không in token/endpoint; không rò ở bất kỳ log nào | S02 |
+| 3 | Kết nối MCP | E2E Python (Streamable HTTP, SSE, kỷ nguyên mới) và TypeScript (Streamable HTTP, SSE) | **ĐẠT** (S03, 2/2): `initialize` bằng Bearer; SDK Python chính thức kết nối, liệt kê 7 tool, gọi `server_info`. Chỉ hai client (HTTP thô + SDK), không phải nền tảng AI | S03 |
+| 4 | MCP initialize | `ProtocolTest.initializeAdvertisesServerInfoToolsAndInstructions`, `olderClientsGetTheirOwnProtocolVersionAndUnknownOnesGetOurs`, `modernStatelessEraWorksWithoutASession` | **ĐẠT** (S04, 1/1): phiên bản giao thức, `serverInfo` và khả năng `tools` | S04 |
+| 5 | tools/list | `ProtocolTest.toolListComesFromTheLiveRegistryAndFollowsThePolicy`, `listedToolsCarrySchemasAndTheApprovalArgumentOnlyWhereNeeded`; `ToolLogicTest` (định nghĩa tool, chú thích `readOnlyHint`...) | **ĐẠT** (S05, 3/3): đúng 7 tool nhóm `read`, đều có `inputSchema` và `readOnlyHint=true` | S05 |
+| 6 | tools/call | `ProtocolTest.toolsRunOnTheGameThreadAndReturnRealResults`, `badArgumentsAreRejectedBeforeTheToolRuns`, `ApprovalTest` (9), `ToolLogicTest` (32, phần logic không cần Bukkit) | **ĐẠT** (S06, 21/21): dữ liệu thật của Paper đối chiếu với lệnh của chính server (`list`, `execute if block`, `time query`); luồng phê duyệt `set_time`; lỗi không làm sập; `run_command` bị từ chối. Chỉ nhóm `read` + `set_time`; **chưa** `set_block`, `fill_blocks`, `set_weather`, nhóm `player` | S06 |
+| 7 | Xác thực Token | `GatewayAuthTest.correctTokenAndEndpointAreAccepted`, `bearerSchemeIsCaseInsensitiveButTheTokenIsNot`; E2E "authentication" (6 + 6) và `endpoint-secret` (10); `RotationTest.bothModeNeedsTheTokenAndTheEndpoint` | **ĐẠT** (S07, 2/2) | S07 |
+| 8 | Token sai | `GatewayAuthTest.missingWrongTokenAndWrongEndpointAreRefused`, `repeatedWrongTokensLockTheAddressOutEvenForTheRightToken`, `guessingEndpointIdsIsCountedAndLocksTheGuesserOut`, `requestsWithoutAnyCredentialDoNotCountAsGuesses`, `lockoutFollowsTheForwardedClientOnlyBehindATrustedProxy`, `aForgedForwardedForHeaderIsIgnoredWithoutATrustedProxy` | **ĐẠT** (S08, 7/7): 401/404/429 đúng, khóa địa chỉ không ảnh hưởng client khác. Chưa thử sau reverse proxy thật | S08 |
+| 9 | Regenerate Token | `RotationTest.regenerateAllKillsOldTokenEndpointSessionsAndStreams`, `regenerateTokenKeepsTheEndpointButKillsTheOldToken`, `regenerateEndpointMovesTheUrlButKeepsTheToken`, `aFailedWriteLeavesTheOldCredentialsActive`, `aRequestThatStartedUnderOldCredentialsIsDiscarded`; E2E regenerate (15 + 10 + 8 và TS 10 + 10) | **ĐẠT** (S09, 11/11): `all`, `token`, `endpoint` qua console; credentials mới dùng được; `credentials.json` không chứa token. Chưa thử người chơi gõ lệnh trong game (phần hiển thị bấm-để-sao-chép) | S09 |
+| 10 | Thu hồi Token cũ | `RotationTest.revokeRefusesEverythingUntilNewCredentialsAreCreated`; E2E revoke | **ĐẠT** (S10, 8/8): cả `regenerate` (3 kiểu) lẫn `revoke all` làm credentials cũ bị từ chối ngay | S10 |
+| 11 | Token cũ không thể kết nối lại | `RotationTest.aRevokedTokenStaysRevokedAfterARestart`, `aRevokedEndpointStaysGoneAfterARestart`; E2E "old token + old endpoint → 4xx", "old token + new endpoint → 401", SDK không kết nối được bằng credentials cũ | **ĐẠT** (S11, 3/3): kể cả SDK chính thức; 4 bộ credentials cũ vẫn chết sau khi khởi động lại cả server | S11 |
+| 12 | Ngắt session cũ | `RotationTest.regenerateAllKillsOldTokenEndpointSessionsAndStreams`; E2E "regenerate chỉ token cắt phiên đang mở" (10): máy khách Streamable HTTP, SSE và SDK đã xác thực đều bị cắt | **ĐẠT** (S12, 6/6): luồng SSE đang mở bị server đóng; session ID cũ chết dù gửi kèm credentials mới hợp lệ; `umcp sessions` không còn client cũ | S12 |
+| 13 | Khởi động lại server | `PersistenceTest.restartKeepsTheTokenAndEndpointButNotTheSessions`, `regeneratedCredentialsArePersistedAcrossRestarts`; E2E restart (8 + 3). Lưu ý: khởi động lại **gateway**, không phải server Minecraft | **ĐẠT** (S13, 9/9): `stop` thoát 0, plugin `Disabling`, cổng đóng; khởi động lại: cùng token + endpoint, phiên cũ mất | S13 |
+| 14 | Dữ liệu cấu hình được lưu | `PersistenceTest` (10), `ConfigFileTest` (11), `ConfigCheckTest` (11), `AtomicWriteTest` (10: ghi nguyên tử, giữ quyền tệp), `MiniYamlTest` (8) | **ĐẠT** (S14, 8/8): `config.yml` mẫu được ghi lần đầu; sửa tay + `umcp restart` có hiệu lực; `server.port` đổi vẫn giữ sau khởi động lại; credentials nạp từ đĩa. Việc `/umcp chat ...` ghi lại `config.yml` có giữ chú thích: **chưa** thử | S14 |
+| 15 | Server không treo khi AI gọi tools | `ConcurrencyTest.slowToolCallsDoNotStallTheGameThread`, `aStalledMainThreadTimesOutAndTheGatewayStaysResponsive`, `aFloodOfAnonymousRequestsDoesNotBreakTheServer`; `GameThreadTest` (8) — tất cả với **luồng chính giả**, chưa với vòng lặp tick 20 TPS thật | **ĐẠT** (S15, 5/5): 10 client × 20 lần gọi trong 1,2 giây: thành công 200, bận 0, lỗi 0; console trả lời < 0,3 giây; watchdog không kích hoạt; TPS 20,02 sau tải. Máy CI không người chơi; X01 chưa chạy | S15, X01 |
+| 16 | Nhiều AI client (nếu có môi trường) | `ConcurrencyTest.manyClientsAtOnceEachKeepTheirOwnSession`, `sseStreamsPerAddressAreCapped`; E2E 8 client song song; hai SDK chính thức độc lập | **ĐẠT** (S16, 3/3): 8 client song song, mỗi client một phiên, không lẫn câu trả lời, `umcp sessions` liệt kê đủ. Là 8 client thô + SDK chính thức, **không** phải nhiều nền tảng AI | S16 |
 
 ## 4. 12 mục kiểm thử AI Chat (mục 13 của đặc tả)
 
@@ -109,8 +150,8 @@ Cột "Paper thật" luôn là **Chưa**. Cột "Script" là mã kiểm tra củ
 | 11 | Phân quyền người chơi | `whatThePlayerMayNotUseStaysBlockedAndNeverRuns`, `theAllowedGroupsSettingStillNarrowsWhatTheAiMayUse`, `theConsoleGroupIsNeverAvailableFromChatWhateverTheConfigSays`; `AdapterLogicTest` (giao ba lớp quyền) | **Chưa** (quyền Bukkit thật, LuckPerms) |
 | 12 | Hiệu năng server | `ChatServiceTest.theGameThreadStaysResponsiveWhileChatRequestsRun`, `manyPlayersAtOnceGetTheirOwnAnswersWithoutMixups` | **Chưa** |
 
-Kiểm thử thật cho mục này cần một client Minecraft đăng nhập vào server và một khóa API do chính bạn tự cấp — nên script
-`e2e_paper_server.py` **không** gồm AI Chat. Danh sách kiểm thử thủ công ở mục 7.
+Kiểm thử thật cho mục này cần một client Minecraft đăng nhập vào server (và, cho mục 5, một khóa API do chính bạn tự cấp) —
+nên script `e2e_paper_server.py` **không** gồm AI Chat. Danh sách kiểm thử thủ công ở mục 7.
 
 ## 5. Kiểm thử đột biến: test có thật sự bắt lỗi không
 
@@ -152,7 +193,7 @@ Giới hạn của kết quả này: các lỗi do chính người viết bộ t
 đó**, không chứng minh không còn lỗi nào khác. Mọi test vẫn chạy với luồng chính giả, không phải Paper thật. Các script tạo
 mutant là công cụ cục bộ trong môi trường viết mã và chưa nằm trong kho.
 
-## 6. Script kiểm thử Paper thật (đã viết, chưa chạy với Paper)
+## 6. Script kiểm thử Paper thật (đã chạy một lần trên Paper 1.21.11: 113/113)
 
 `scripts/e2e/e2e_paper_server.py` tải một server Paper, nạp JAR, rồi chạy các bước dưới đây qua HTTP thật và console
 thật của server. Mỗi lệnh dành cho client lỗi dùng một địa chỉ `X-Forwarded-For` giả riêng (cấu hình mẫu tin cậy địa chỉ
@@ -175,12 +216,17 @@ loopback như proxy) để khóa tạm thời không chạm vào client tốt.
 Nó **không** thay được bạn ở những chỗ cần con người: chat `@ai` trong game, giao diện Claude/ChatGPT/Gemini thật, hành vi của
 reverse proxy/TLS thật.
 
-**Phần đã thử thật:** các hàm máy khách HTTP/MCP của script (đăng nhập, `initialize`, `tools/list`, `tools/call`, 401/404,
-token trong query string, Bearer viết thường, luồng SSE bị đóng khi regenerate, session ID cũ bị từ chối khi gửi kèm
-credentials mới, SDK Python chính thức kết nối được và bị từ chối với credentials cũ, luồng phê duyệt, che token trong
-log) đã chạy với gateway Java thật: **31/31**, nhưng với tool `test_*`, không phải tool Minecraft và không phải Paper.
-**Phần chưa thử:** việc điều khiển tiến trình Paper (console, chờ `Done`, `stop`), đọc `connection-info.txt` thật, các
-câu đối chiếu với lệnh của server (`list`, `execute if block`, `time query`), mọi chỗ phụ thuộc vào chữ trong log của Paper.
+**Cách script đã được kiểm chứng:** trước khi chạy trên Paper, các hàm máy khách HTTP/MCP của script (đăng nhập, `initialize`,
+`tools/list`, `tools/call`, 401/404, token trong query string, Bearer viết thường, luồng SSE bị đóng khi regenerate, session
+ID cũ bị từ chối khi gửi kèm credentials mới, SDK Python chính thức, luồng phê duyệt, che token trong log) đã chạy với gateway
+Java thật và tool `test_*`: 31/31. Phần điều khiển tiến trình Paper (console, chờ `Done`, `stop`), đọc `connection-info.txt`
+thật và các câu đối chiếu với lệnh của server (`list`, `execute if block`, `time query`) được chạy lần đầu trên CI ngày
+21-12-2026 và đạt ngay lần đầu (mục 2.3). Điều đó không có nghĩa script bắt được mọi lỗi: nó chỉ kiểm tra những gì liệt kê ở
+bảng trên.
+
+Cách đọc kết quả mà không cần tải artifact (nhiều môi trường không tải được): `scripts/ci/show_paper_logs.py` in vào log của job
+các kiểm tra hỏng, phần cuối `latest.log`, `audit.log` và khóa cấu hình hiệu lực (đã che token/endpoint), đồng thời ghi bảng
+S01-S16 vào trang tóm tắt của lần chạy.
 
 ## 7. Kiểm thử thủ công trên server thật (nếu bạn không dùng CI)
 
@@ -217,16 +263,19 @@ câu dựa trên câu trước. 10. `/umcp chat provider <id>` đổi nhà cung 
 
 ## 8. Điểm mù đã biết
 
-- Mã Paper **biên dịch được** với `paper-api` thật (chữ ký các hàm Bukkit/Paper tồn tại), nhưng **chưa chạy**: mọi chỗ gọi
-  Bukkit/Paper chưa được kiểm tra hành vi. `paper-api` là bản SNAPSHOT nên kết quả biên dịch có thể đổi theo thời gian.
+- Mã Paper **biên dịch được** với `paper-api` thật và **đã chạy trên Paper 1.21.11** cho các đường mã mà S01-S16 đi qua (mục
+  2.3). Những chỗ gọi Bukkit/Paper chưa ai chạm tới: các tool nhóm ghi ngoài `set_time`, nhóm `player`, quyền của người chơi
+  thật, hoàn thành lệnh bằng Tab, bộ lắng nghe chat. `paper-api` là bản SNAPSHOT nên kết quả biên dịch có thể đổi theo thời gian.
 - Maven/Surefire đã chạy trên CI và nhặt đúng các lớp test (194 + 122), nhưng chỉ trên Linux với Temurin 21; Windows và các
   JDK khác chưa thử.
 - Hành vi bộ lắng nghe chat (`@ai` bị hủy sự kiện ở mức ưu tiên thấp nhất; plugin khác có thấy không) chưa kiểm chứng.
-- Nhịp tick thật (TPS) dưới tải chưa đo. Mọi kiểm thử "không treo" dùng luồng chính giả.
+- TPS dưới tải: đã đo trên một máy CI trống (20,02 sau 200 lần gọi tool); chưa đo trên server đông người hay phần cứng thật.
+  Các test "không treo" ở mục 2.1/2.2 dùng luồng chính giả; chỉ S15 dùng luồng chính thật.
 - Lớp TLS tích hợp sẵn, hành vi sau reverse proxy thật (`trusted-proxies`), SSE bị kẹt khi máy khách không đọc: chưa thử.
 - Việc `/umcp chat on|off|provider` ghi `config.yml` có giữ chú thích hay không: chưa biết (Bukkit); luôn sao lưu trước.
 - Paper 26.x: **biên dịch được** với `paper-api` 26.4.1.build.77-alpha (CI, 20-12-2026, 194 + 122 test đơn vị xanh) nhưng chưa
-  biết server 26.x có nạp và chạy được không. Không phiên bản Paper nào đã chạy plugin này.
+  biết server 26.x có nạp và chạy được không. Chỉ Paper 1.21.11 build 133 đã chạy plugin này (log của Paper báo bản này
+  "cũ hơn bản ổn định mới nhất 6 bản", bản mới nhất lúc đó là 26.3).
 - `pause-when-empty-seconds` bật: chưa biết tool có chạy khi server trống (tài liệu Paper cảnh báo tính năng này không
   tương thích với những gì plugin mong đợi và để tắt theo mặc định).
 - Dạng yêu cầu/phản hồi của OpenAI, Anthropic, Gemini lấy từ tài liệu chính thức, chưa lần nào gọi dịch vụ thật.

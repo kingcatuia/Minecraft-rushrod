@@ -3,12 +3,10 @@
 Real-server check of the Universal Minecraft MCP Connector: starts an actual Paper server with the built plugin
 JAR and talks to it over real HTTP. It follows the 16 mandatory tests of section 10 of the specification (S01..S16).
 
-STATUS: THIS SCRIPT HAS NEVER BEEN RUN AGAINST A REAL PAPER SERVER.
-    It was written in an environment where neither Maven Central nor papermc.io could be reached, so there was no
-    plugin JAR to test and no Paper to start. Only its HTTP/MCP client half was exercised (against the in-process
-    test harness, see docs/bao-cao-kiem-thu.md). Expect to fix things on the first real run. A green run proves
-    exactly what the individual checks say and nothing more; it says nothing about ChatGPT, Claude, Gemini or any
-    other AI platform, and it does not cover in-game AI chat (that needs a Minecraft client).
+STATUS (21-12-2026): it has run once against a real Paper 1.21.11 build 133 on GitHub Actions (run 50698601232) and
+    passed all 16 items, 113 checks. That server was headless, in offline mode, on a flat world and had NO real player.
+    A green run proves exactly what the individual checks say and nothing more; it says nothing about ChatGPT,
+    Claude, Gemini or any other AI platform, and it does not cover in-game AI chat (see e2e_paper_ai_chat.py for that).
 
 What it does (one Paper process, restarted once; five phases):
     1  first start with the sample config.yml: S01 S02 S03 S04 S05 S06 S07 S08
@@ -117,7 +115,10 @@ def record(spec: str, check: str, ok: bool, detail: object = "") -> bool:
 
 
 def mask(secret: str | None) -> str:
-    return "(none)" if not secret else secret[:9] + "..."
+    """Names a secret in the output without showing any of its characters: a short fingerprint of it."""
+    if not secret:
+        return "(none)"
+    return "<secret sha256:" + hashlib.sha256(secret.encode("utf-8")).hexdigest()[:6] + ">"
 
 
 # --------------------------------------------------------------------------------------------- the Paper process
@@ -830,7 +831,8 @@ def phase1(c: SimpleNamespace) -> None:
     record("S07", "the right token and endpoint are accepted", r.status == 200 and bool(good.session))
     r2 = http_request("POST", creds.url, creds.token, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
                       session=good.session, auth_scheme="bearer")
-    record("S07", "the Bearer scheme name is case-insensitive", r2.status == 200, f"HTTP {r2.status}")
+    record("S07", "the scheme word of the Authorization header is case-insensitive (lower case works)", r2.status == 200,
+           f"HTTP {r2.status}")
     good.close()
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     r = http_request("POST", creds.url, None, body, headers={"X-Forwarded-For": fake_ip()})
