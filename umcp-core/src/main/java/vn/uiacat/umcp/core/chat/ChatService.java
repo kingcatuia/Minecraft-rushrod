@@ -393,8 +393,8 @@ public final class ChatService implements AutoCloseable {
                 if (e.kind() == AiProviderException.Kind.CANCELLED) {
                     status = "cancelled";
                 } else {
-                    log.warn("AI chat request of " + SystemPrompt.displayName(req.playerName()) + " failed ("
-                            + e.kind() + "): " + e.getMessage());
+                    // The sink writes the one log line for a failed request (in the server's language); logging it
+                    // here as well printed every provider failure twice.
                     fail(failureOf(e.kind()), detailOf(e));
                 }
             } catch (RuntimeException | Error e) {
