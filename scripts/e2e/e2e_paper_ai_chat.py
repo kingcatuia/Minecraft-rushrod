@@ -883,10 +883,17 @@ def t11_permissions(c: SimpleNamespace) -> None:
     texts = bot_cmd(c, OP1, "/umcp chat off")
     record("T11", "`/umcp chat off` by an admin turns the AI chat off ('AI chat is now off')",
            any("AI chat is now off" in t for t in texts), short(texts))
-    m0 = mock.mark()
-    a = ask(c, OP1, "@ai ping while-off")
-    record("T11", "while it is off a question gets 'AI chat is off.' and no provider request",
-           "[AI] AI chat is off." in a.lines and not chat_recs(mock, m0), a.lines[:2])
+    # While it is off the plugin does not touch chat at all ("@ai" is then just text): that is the design (see the
+    # javadoc of ChatListener), so the line is ordinary public chat and no [AI] answer or refusal comes back.
+    m0, w0 = mock.mark(), hub.mark()
+    hub.say(OP1, "@ai ping while-off")
+    seen = hub.wait_text(OP2, r"<UmcpOp1> @ai ping while-off", w0, 10)
+    time.sleep(1.5)
+    c.last_done[OP1] = time.monotonic()
+    record("T11", "while it is off the plugin leaves '@ai ...' alone: it is ordinary public chat (the other player "
+                  "sees it), no [AI] line comes back and no request reaches the provider",
+           seen is not None and not chat_recs(mock, m0)
+           and not [t for t in hub.texts(OP1, w0) if t.startswith("[AI]")], seen)
     texts = bot_cmd(c, OP1, "/umcp chat on")
     a = ask(c, OP1, "@ai ping back-on")
     record("T11", "`/umcp chat on` brings it back", any("AI chat is now on" in t for t in texts)
@@ -1197,11 +1204,15 @@ def final_scan(c: SimpleNamespace) -> None:
                 hits.append(f"{n} in {p.name}")
     record("T11", "the console logs, the audit log and config.yml never contain the token, endpoint id or API keys",
            not hits, hits)
-    # 4. plugin errors
+    # 4. plugin errors. The WARN lines about failed AI requests are expected (the failure tests cause them on purpose;
+    # they carry the exception's class name, e.g. ConnectException), everything else is looked at.
+    expected = re.compile(r"WARN\]: \[UniversalMinecraftMCP\] AI chat request of \S+ failed")
     noisy = [ln for ln in s.history
-             if re.search(r"\b(ERROR|SEVERE)\b", ln) and "No key layers" not in ln
-             or "Exception" in ln and "UniversalMinecraftMCP" in ln
-             or "Could not pass event" in ln]
+             if not expected.search(ln)
+             and (re.search(r"\b(ERROR|SEVERE)\b", ln) and "No key layers" not in ln
+                  or "Exception" in ln and "UniversalMinecraftMCP" in ln
+                  or "Could not pass event" in ln
+                  or re.match(r"\s*at vn\.uiacat\.", ln))]
     record("T12", "the server log has no ERROR line and no exception from the plugin during the whole run (WARN lines "
                   "for failed AI requests are expected)", not noisy, noisy[:3])
 
