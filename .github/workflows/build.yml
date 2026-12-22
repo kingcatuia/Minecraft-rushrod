@@ -3,7 +3,8 @@
 # STATUS (21-12-2026): job "build" has run on GitHub and passed (Maven build, 194 + 122 unit tests, JAR inspection, the
 # two SDK end-to-end runs). Job "paper-26-compile" has run once and passed. Job "paper-test" has run once on Paper
 # 1.21.11 build 133 and passed (S01-S16, 113 checks, run 50698601232). That run had no real player: no in-game chat, no
-# in-game permissions.
+# in-game permissions. Job "paper-chat-test" (the in-game "@ai" chat with Minecraft bots and a stand-in AI provider)
+# is new and has NOT run yet; the status line is updated after its first run.
 #
 # job "build"        runs on every push and pull request: Maven build + unit tests, then the end-to-end checks with
 #                    the OFFICIAL MCP SDKs (Python and TypeScript) against the real gateway in a separate process.
@@ -11,6 +12,11 @@
 # job "paper-test"   runs only when someone starts it by hand (Actions -> Build and test -> Run workflow) AND ticks
 #                    "accept_eula". It downloads a Paper server, starts it with the JAR and runs the 16 tests of the
 #                    specification (scripts/e2e/e2e_paper_server.py).
+# job "paper-chat-test"   runs only when someone starts it by hand AND ticks "accept_eula" (same rule as paper-test).
+#                    Starts Paper with the JAR, lets mineflayer bots (real Minecraft clients, offline mode) join and
+#                    type "@ai ..." into the chat; the AI provider is a STAND-IN server (scripts/e2e/mock_ai_server.py),
+#                    so a green run says nothing about OpenAI, Anthropic or Google (test T05, a real AI answer, is
+#                    NOT run). scripts/e2e/e2e_paper_ai_chat.py: tests T01-T12 of spec section 13.
 # job "paper-26-compile"  optional, by hand: does the plugin even compile against the Paper 26.x API?
 
 name: Build and test
@@ -25,8 +31,12 @@ on:
         description: "Also run the real Paper server test (S01-S16). It starts a real Minecraft server."
         type: boolean
         default: false
+      run_chat_test:
+        description: "Also run the in-game AI chat test (T01-T12): Minecraft bots + a stand-in AI provider on a real Paper server."
+        type: boolean
+        default: false
       accept_eula:
-        description: "I have read and I accept the Minecraft EULA (https://aka.ms/MinecraftEULA). Required for the Paper test."
+        description: "I have read and I accept the Minecraft EULA (https://aka.ms/MinecraftEULA). Required for the Paper test and the AI chat test."
         type: boolean
         default: false
       paper_version:
@@ -193,6 +203,85 @@ jobs:
             ${{ runner.temp }}/paper-run/logs/latest.log
             ${{ runner.temp }}/paper-run/plugins/UniversalMinecraftMCP/audit.log
             ${{ runner.temp }}/paper-run/plugins/UniversalMinecraftMCP/config.yml
+          if-no-files-found: ignore
+
+  paper-chat-test:
+    needs: build
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_chat_test }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PAPER_VERSION: ${{ inputs.paper_version }}
+      ACCEPT_EULA: ${{ inputs.accept_eula }}
+    steps:
+      - name: The Minecraft EULA has to be accepted by a person
+        run: |
+          if [ "$ACCEPT_EULA" != "true" ]; then
+            echo "::error::Run the workflow again and tick accept_eula, but only if you have read and accept the Minecraft EULA: https://aka.ms/MinecraftEULA"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: UniversalMinecraftMCP-jar
+          path: dist
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java_version }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - run: pip install pyyaml
+
+      # mineflayer = a real Minecraft client library; the bots join in offline mode, no Microsoft account is involved
+      - name: Install mineflayer (the Minecraft bot client)
+        run: |
+          mkdir -p "$RUNNER_TEMP/botclient"
+          cd "$RUNNER_TEMP/botclient"
+          npm init -y > /dev/null
+          npm install mineflayer@4.37.1
+          npm ls mineflayer
+
+      - name: In-game AI chat test (spec section 13, T01-T12)
+        run: |
+          python3 scripts/e2e/e2e_paper_ai_chat.py \
+            --plugin-jar dist/UniversalMinecraftMCP.jar \
+            --paper-version "$PAPER_VERSION" \
+            --contact "${{ github.server_url }}/${{ github.repository }}" \
+            --workdir "$RUNNER_TEMP/paper-chat-run" \
+            --mineflayer-dir "$RUNNER_TEMP/botclient/node_modules/mineflayer" \
+            --accept-eula \
+            --report "$RUNNER_TEMP/chat-e2e-report.json"
+
+      - name: Show the server log and the failed checks (secrets masked)
+        if: always()
+        run: |
+          python3 scripts/ci/show_paper_logs.py \
+            --workdir "$RUNNER_TEMP/paper-chat-run" \
+            --report "$RUNNER_TEMP/chat-e2e-report.json" \
+            --summary-file "$GITHUB_STEP_SUMMARY" \
+            --title "In-game AI chat test (stand-in AI provider)"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-chat-test-logs
+          # no tokens in these files (the test checks that); connection-info.txt and credentials.json are NOT uploaded
+          path: |
+            ${{ runner.temp }}/chat-e2e-report.json
+            ${{ runner.temp }}/paper-chat-run/logs/latest.log
+            ${{ runner.temp }}/paper-chat-run/plugins/UniversalMinecraftMCP/audit.log
+            ${{ runner.temp }}/paper-chat-run/plugins/UniversalMinecraftMCP/config.yml
           if-no-files-found: ignore
 
   paper-26-compile:

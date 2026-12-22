@@ -69,13 +69,15 @@ def show_file(title: str, path: Path, max_lines: int, head: int = 250) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--workdir", type=Path, required=True, help="the server folder the test used")
-    ap.add_argument("--report", type=Path, help="the JSON report written by e2e_paper_server.py")
+    ap.add_argument("--report", type=Path, help="the JSON report written by e2e_paper_server.py or "
+                                                "e2e_paper_ai_chat.py")
+    ap.add_argument("--title", default="Real Paper test", help="heading of the Markdown summary")
     ap.add_argument("--summary-file", type=Path, help="append a Markdown summary here (GITHUB_STEP_SUMMARY)")
     ap.add_argument("--max-lines", type=int, default=1500, help="longest part of a log printed in full")
     args = ap.parse_args()
 
     plugin_dir = args.workdir / "plugins" / "UniversalMinecraftMCP"
-    md: list[str] = ["### Real Paper test", ""]
+    md: list[str] = [f"### {args.title}", ""]
 
     report = None
     if args.report and args.report.is_file():
@@ -95,18 +97,30 @@ def main() -> int:
         print(f"{len(results) - len(bad)} checks passed, {len(bad)} failed")
         for r in bad:
             print(mask(f"FAIL {r.get('spec')}  {r.get('check')}  -- {r.get('detail')}"))
+        for x in report.get("skipped", []):
+            print(mask(f"SKIP {x.get('spec')}  {x.get('check')}  -- {x.get('reason')}"))
+        for key, why in (report.get("not_tested") or {}).items():
+            print(mask(f"NOT TESTED {key}  -- {why}"))
         specs = report.get("specs", {})
         md += [f"Paper: `{mask(json.dumps(meta.get('paper', {}), ensure_ascii=False))}`  ", f"Java: `{meta.get('java', '?')}`", "",
                "| Spec | Item | Result | Failed checks |", "|---|---|---|---|"]
         for key in sorted({r["spec"] for r in results} | set(specs)):
             rows = [r for r in results if r["spec"] == key]
-            if not rows:
+            not_tested = report.get("not_tested") or {}
+            if not rows and key in not_tested:
+                status = "NOT TESTED"
+            elif not rows:
                 status = "not run"
             else:
                 status = "PASS" if all(r["ok"] for r in rows) else "**FAIL**"
             names = "; ".join(mask(r["check"]).replace("|", "/")[:90] for r in rows if not r["ok"])
             title = report.get("extra", {}).get(key) or specs.get(key, "")
             md.append(f"| {key} | {title.replace('|', '/')} | {status} ({sum(r['ok'] for r in rows)}/{len(rows)}) | {names} |")
+        md.append("")
+        for key, why in (report.get("not_tested") or {}).items():
+            md.append(f"- **{key} not tested:** {mask(why)}")
+        for x in report.get("skipped", []):
+            md.append(f"- skipped {x.get('spec')}: {mask(str(x.get('check')))} ({mask(str(x.get('reason')))})")
         md.append("")
     end_group()
 
