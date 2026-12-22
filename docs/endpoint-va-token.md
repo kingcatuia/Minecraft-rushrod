@@ -1,6 +1,6 @@
 # Endpoint URL và Access Token
 
-> **Trạng thái:** cơ chế dưới đây đã được kiểm thử tự động ở lớp lõi (xác thực, lưu trữ, thu hồi, session) bằng test đơn vị và bằng SDK MCP chính thức trên server giả lập. Chưa kiểm thử trên server Paper thật. Xem [bao-cao-kiem-thu.md](bao-cao-kiem-thu.md).
+> **Trạng thái:** cơ chế dưới đây đã được kiểm thử tự động ở lớp lõi (xác thực, lưu trữ, thu hồi, session) bằng test đơn vị và bằng SDK MCP chính thức trên server giả lập, và **đã chạy trên server Paper 1.21.11 thật** trong CI (tạo endpoint và token ban đầu, xác thực, token sai, regenerate, thu hồi, ngắt session, lưu cấu hình qua khởi động lại: các mục 2 và 7-14 của đặc tả). Chưa có người chơi thật nào thử trong game. Xem [bao-cao-kiem-thu.md](bao-cao-kiem-thu.md).
 
 ## 1. Hai thứ AI cần để kết nối
 

@@ -1,6 +1,6 @@
 # Cài đặt
 
-> **Trạng thái:** plugin đã chạy trên **Paper 1.21.11** trong CI (16 mục kiểm thử của đặc tả đạt; xem [bao-cao-kiem-thu.md](bao-cao-kiem-thu.md)), nhưng chưa có người chơi thật nào thử trong game, và phần `@ai` chưa chạy trên Paper. Nếu gặp khác biệt so với mô tả ở đây, hãy tin server của bạn hơn tài liệu và báo lại.
+> **Trạng thái:** plugin đã chạy trên **Paper 1.21.11** trong CI (16 mục kiểm thử của đặc tả đạt; xem [bao-cao-kiem-thu.md](bao-cao-kiem-thu.md)), và 11 trong 12 mục AI Chat (`@ai`) cũng đã chạy trên Paper ngày 22-12-2026 với client do script điều khiển và AI giả lập. Chưa có người chơi thật nào thử trong game, và chưa gọi dịch vụ AI thật. Nếu gặp khác biệt so với mô tả ở đây, hãy tin server của bạn hơn tài liệu và báo lại.
 
 ## 1. Yêu cầu
 

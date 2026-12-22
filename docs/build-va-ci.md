@@ -1,14 +1,15 @@
 # Build, kiểm thử và CI
 
-> **Tình trạng thật (21-12-2026):** dự án **đã build thành công bằng Maven trên GitHub Actions** (repo
+> **Tình trạng thật (22-12-2026):** dự án **đã build thành công bằng Maven trên GitHub Actions** (repo
 > `kingcatuia/Minecraft-rushrod`). Lần build biên dịch với `paper-api` thật, chạy 194 test lõi + 122 test phần Paper bằng
 > Surefire, tạo `UniversalMinecraftMCP.jar` (khoảng 414 KB), rồi chạy hai bộ E2E bằng SDK MCP chính thức (Python 76/76,
 > TypeScript 47/47).
 >
 > JAR đó **đã được nạp vào một server Paper 1.21.11 thật** (job `paper-test`, lần chạy 50698601232): 16 mục kiểm thử của
-> đặc tả đều đạt, 113 kiểm tra, 0 lỗi. **Nhưng** 12 mục của AI Chat **chưa chạy trên Paper**, chưa có người chơi thật nào
-> vào server trong các lần thử, và chưa thử Paper 26.x. Build xanh không chứng minh những phần đó. Xem
-> [báo cáo kiểm thử](bao-cao-kiem-thu.md).
+> đặc tả đều đạt, 113 kiểm tra, 0 lỗi. Ngày 22-12-2026 job `paper-chat-test` (lần chạy 51029317319) chạy **11 trong 12 mục
+> của AI Chat** trên Paper thật với client Minecraft do script điều khiển và một nhà cung cấp AI **giả lập**: 143 kiểm tra,
+> 0 lỗi. **Nhưng** mục 5 (AI thật trả lời) **chưa chạy**, chưa có người chơi thật nào vào server trong các lần thử, và chưa thử
+> Paper 26.x. Build xanh không chứng minh những phần đó. Xem [báo cáo kiểm thử](bao-cao-kiem-thu.md).
 >
 > Môi trường nơi mã nguồn được viết vẫn không tải được Maven Central (`repo.maven.apache.org`) và kho của Paper
 > (`repo.papermc.io`): proxy ở đó trả HTTP 403 (kiểm tra lại ngày 20-12-2026). Vì vậy việc build chạy trên GitHub, và
@@ -89,8 +90,34 @@ Script chạy 5 giai đoạn (một tiến trình Paper, khởi động lại m�
 luồng phê duyệt của một tool ghi, tải đồng thời trong khi hỏi console, quét log tìm token bị lộ → (tùy chọn) pause-when-empty.
 Bảng kiểm tra chi tiết nằm trong [báo cáo kiểm thử](bao-cao-kiem-thu.md).
 
-Chat trong game (`@ai`) **không** nằm trong script này vì cần một client Minecraft đăng nhập thật; xem danh sách kiểm thử
-thủ công trong báo cáo.
+Chat trong game (`@ai`) **không** nằm trong script này vì cần client Minecraft đăng nhập thật; nó có script riêng ở mục 4.1.
+
+### 4.1. Kiểm thử AI Chat trên Paper thật
+
+Script `scripts/e2e/e2e_paper_ai_chat.py` chạy 12 mục kiểm thử AI Chat (T01-T12) trên một server Paper thật. Các "người chơi" là
+client Minecraft thật do [mineflayer](https://github.com/PrismarineJS/mineflayer) điều khiển (`scripts/e2e/chat_bot.mjs`); họ gõ
+`@ai ...` và lệnh `/umcp ...` vào chat. Nhà cung cấp AI là một **máy chủ HTTP giả lập** (`scripts/e2e/mock_ai_server.py`) nói đúng
+bốn dạng yêu cầu của plugin. Nó đã chạy hai lần trên Paper 1.21.11 build 133 (GitHub Actions, 22-12-2026): lần hai đạt
+143/143 kiểm tra; mục T05 (AI thật trả lời) được báo là *NOT TESTED*, không đếm là đạt hay hỏng.
+
+```bash
+pip install pyyaml
+mkdir -p /tmp/botclient && cd /tmp/botclient && npm init -y >/dev/null && npm install mineflayer@4.37.1 && cd -
+python3 scripts/e2e/e2e_paper_ai_chat.py \
+  --plugin-jar umcp-paper/target/UniversalMinecraftMCP.jar \
+  --paper-version 1.21.11 --contact https://github.com/<bạn>/<repo> \
+  --workdir /tmp/umcp-chat-run --mineflayer-dir /tmp/botclient/node_modules/mineflayer \
+  --accept-eula --report chat-report.json
+```
+
+- Cần **Node 22 trở lên** (mineflayer 4.37.1) và JDK đúng với phiên bản Paper, giống mục 4.
+- **`--accept-eula` nghĩa là chính bạn đồng ý EULA của Minecraft**, như ở script trên; thiếu cờ này nó dừng ngay.
+- Máy chủ giả và server chỉ nghe ở `127.0.0.1`. Khóa API của máy chủ giả là một chuỗi ngẫu nhiên do script sinh ra cho mỗi lần chạy,
+  không phải khóa của bạn; **script không gọi dịch vụ AI thật và không cần khóa API nào của bạn**.
+- Script chia làm ba giai đoạn (A chính; B đổi nhà cung cấp bằng lệnh + `umcp restart` + `allowed-groups` + hết thời gian; C khởi
+  động lại cả server + nhóm `console` + người chơi thường có `umcp.chat.use`). Mô tả và bảng kết quả: báo cáo kiểm thử, mục 2.4, 4, 6.1.
+- Bí mật (token MCP, endpoint id, khóa API của máy chủ giả) không bao giờ được in; bước cuối quét mọi tin nhắn của người chơi,
+  thân yêu cầu gửi cho nhà cung cấp, log console, `audit.log` và `config.yml` để tìm chúng.
 
 ## 5. GitHub Actions
 
@@ -100,6 +127,7 @@ File `.github/workflows/build.yml`:
 |---|---|---|---|
 | `build` | mỗi lần push vào `main`/`master` và mỗi pull request | `mvn -B -ntp package` (kèm test đơn vị), kiểm tra bên trong JAR (`scripts/ci/inspect_jar.py`), đưa JAR + sha256 lên mục Artifacts, chạy E2E với SDK Python và TypeScript chính thức trên chính các lớp Maven vừa build | **Có**, xanh (20-12-2026) |
 | `paper-test` | **chạy tay** (Actions → *Build and test* → *Run workflow*), phải đánh dấu `run_paper_test` **và** `accept_eula` | tải Paper, chạy `e2e_paper_server.py`, in log server (đã che token) vào log của job và bảng kết quả S01-S16 vào trang tóm tắt của lần chạy, đưa báo cáo + log lên Artifacts | **Có**, xanh (21-12-2026, Paper 1.21.11: 16/16 mục, 113 kiểm tra) |
+| `paper-chat-test` | **chạy tay**, phải đánh dấu `run_chat_test` **và** `accept_eula` | tải Paper, cài mineflayer, chạy `e2e_paper_ai_chat.py` (T01-T12 với máy chủ AI giả lập), in log server (đã che bí mật) vào log của job và bảng kết quả vào trang tóm tắt, đưa báo cáo + log đã che lên Artifacts `paper-chat-test-logs` | **Có**, xanh (22-12-2026, Paper 1.21.11: 143 kiểm tra, 0 lỗi; mục T05 chưa chạy). Lần đầu 141/143 vì hai sai sót của script, đã sửa |
 | `paper-26-compile` | chạy tay, đánh dấu `compile_for_paper_26` | biên dịch + chạy test đơn vị + kiểm tra JAR với API Paper 26.x (profile `paper-26`, JDK 25) và in phiên bản `paper-api` đã được chọn | **Có**, xanh (20-12-2026) |
 
 **Lấy file JAR:** Actions → chọn một lần chạy `build` đã xanh → cuối trang, mục *Artifacts* → `UniversalMinecraftMCP-jar` (gồm
@@ -110,7 +138,10 @@ chạy cũng có bảng kết quả kiểm tra JAR.
 (chỉ khi bạn đã đọc và đồng ý EULA của Minecraft) → *Run workflow*. Xem kết quả ở trang tóm tắt của lần chạy và ở log của bước
 *Show the server log and the failed checks*.
 
-Hộp `accept_eula` là một lựa chọn có chủ đích: workflow dừng với lỗi nếu bạn chạy `paper-test` mà không đánh dấu nó.
+**Chạy kiểm thử AI Chat trên Paper thật:** cũng là *Run workflow*, nhưng đánh dấu `run_chat_test` và `accept_eula`. Kết quả ở
+trang tóm tắt và ở log của bước *Show the server log and the failed checks*.
+
+Hộp `accept_eula` là một lựa chọn có chủ đích: workflow dừng với lỗi nếu bạn chạy `paper-test` hay `paper-chat-test` mà không đánh dấu nó.
 
 Lưu ý khi đọc log hoặc artifact từ công cụ tự động: nhiều môi trường sandbox không cho tải file artifact (chúng nằm ở một
 máy chủ lưu trữ riêng), nhưng đọc được log của job. Vì thế mọi kết quả quan trọng đều được in ra log.
@@ -127,6 +158,9 @@ máy chủ lưu trữ riêng), nhưng đọc được log của job. Vì thế m
   plugin mong đợi khi không có người chơi". Nếu admin bật nó, chưa biết tool có còn chạy được khi server trống người —
   `--check-empty-pause` sinh ra để trả lời câu hỏi này. Cho đến khi có kết quả, đừng bật tính năng đó.
 - Script `e2e_paper_server.py`: đã chạy một lần trên Paper thật và đạt ngay. Nó chạy không giao diện, chế độ offline, thế giới
-  phẳng, **không có người chơi thật**; vì vậy chưa kiểm tra: lệnh `/umcp` do người chơi gõ, quyền Bukkit/LuckPerms, gợi ý Tab,
-  bộ lắng nghe chat `@ai`, các tool nhóm ghi ngoài `set_time`, TLS và reverse proxy, Paper 26.x. Một lần chạy xanh trên một
-  runner của GitHub chưa nói gì về máy của bạn.
+  phẳng, **không có người chơi**; vì vậy chưa kiểm tra: gợi ý Tab, LuckPerms, TLS và reverse proxy, Paper 26.x. Một lần chạy
+  xanh trên một runner của GitHub chưa nói gì về máy của bạn.
+- Script `e2e_paper_ai_chat.py`: đã chạy hai lần trên Paper thật (lần hai 143/143), với client Minecraft do script điều khiển
+  và nhà cung cấp AI giả lập. Nó đã kiểm tra lệnh `/umcp` do người chơi gõ, quyền Bukkit (OP, người chơi thường, `permissions.yml`),
+  bộ lắng nghe chat `@ai`, `set_time` và `set_block`. Chưa kiểm tra: **một dịch vụ AI thật trả lời** (T05), LuckPerms, plugin chat
+  khác cùng lắng nghe chat, client chính thức và chat có chữ ký, `set_weather`, `fill_blocks`, nhóm `player` và nhóm `chat`.

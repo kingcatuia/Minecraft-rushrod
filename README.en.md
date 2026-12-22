@@ -9,20 +9,22 @@ and [docs/](docs/)); this file is a short English summary.
 
 ## Status — read this first
 
-This project is **not finished**. It has been built and **run on a real Paper 1.21.11 server in CI** (all 16 mandatory
-tests passed on 21 Dec 2026), but the in-game **AI Chat has not been run on Paper yet**. The honest state:
+This project is **not finished**. It has been built and **run on a real Paper 1.21.11 server in CI**: all 16 mandatory
+tests passed on 21 Dec 2026, and **11 of the 12 in-game AI Chat tests passed on 22 Dec 2026** (scripted Minecraft clients and
+a stand-in AI provider). **One mandatory test has not run: no. 5, "a real AI answers"**, because it needs your own API key.
+The honest state:
 
 | Item | State |
 |---|---|
 | Java source (MCP gateway, authentication, `/umcp regenerate`, AI Chat, Minecraft tools, `/umcp` commands) | Written |
 | Core module `umcp-core` (plain Java, no Minecraft dependency) | Compiles without warnings; 194 unit tests plus end-to-end tests using the official MCP SDKs (Python 76/76, TypeScript 47/47) pass, including on GitHub Actions with Maven, but against a **simulated** server. Numbers: [docs/bao-cao-kiem-thu.md](docs/bao-cao-kiem-thu.md) |
 | Paper module: pure logic (command permissions, config, game-thread executor, ...) | 122 unit tests (green with Maven on GitHub Actions) and mutation tests |
-| Paper module: classes that call Bukkit/Paper directly | Compiles against the real `paper-api` 1.21.11 and **has run on Paper 1.21.11** for the code paths the 16 tests exercise. **Not run yet:** the `@ai` chat listener, write-tool groups other than `set_time`, real players' permissions |
+| Paper module: classes that call Bukkit/Paper directly | Compiles against the real `paper-api` 1.21.11 and **has run on Paper 1.21.11** for the code paths the 16 tests and the 11 AI Chat tests exercise (including the `@ai` chat listener, Bukkit permissions, `/umcp` typed by a player, `set_time`, `set_block`). **Not run yet:** `set_weather`, `fill_blocks`, the `player` and `chat` tool groups, real players' permissions through LuckPerms |
 | `UniversalMinecraftMCP.jar` | **Built on GitHub Actions** (Artifacts of the `build` run, about 414 KB) and **loaded into Paper 1.21.11 build 133** in CI. How to get or build it: [docs/build-va-ci.md](docs/build-va-ci.md) |
 | The 16 mandatory real-server tests | **16/16 passed** (113 checks, 0 failures) on Paper 1.21.11 build 133, automatically on GitHub Actions on 21 Dec 2026. Limits: no real player joined, offline mode, flat world, only the `read` group plus `set_time` (through approval), no TLS or reverse proxy. Details: [docs/bao-cao-kiem-thu.md](docs/bao-cao-kiem-thu.md) (Vietnamese) |
-| The 12 AI Chat tests | **Not run on Paper yet.** The logic has unit tests with a simulated AI; a real-server test (a bot player plus a mock AI server) is being written. A manual checklist is in the test report |
+| The 12 AI Chat tests | **11/12 passed** (143 checks, 0 failures) on Paper 1.21.11 build 133, automatically on GitHub Actions on 22 Dec 2026: Minecraft clients driven by a script (mineflayer) type `@ai` and `/umcp` commands themselves, and the AI provider is a **stand-in HTTP server**. **Test 5 (a real AI answers) has not run.** Details and limits: [docs/bao-cao-kiem-thu.md](docs/bao-cao-kiem-thu.md) (Vietnamese) |
 | Compatibility with ChatGPT / Claude / Gemini | **Not claimed.** The connection guides follow the official documentation and were not tried against the real products |
-| AI Chat calls to OpenAI / Anthropic / Gemini | **Never called a real service**; tested against a mock HTTP server only |
+| AI Chat calls to OpenAI / Anthropic / Gemini | **Never called a real service**; tested against a mock HTTP server only, on a real Paper server as well |
 | Tested Paper version | Only **Paper 1.21.11 build 133** (Java 21). It also compiles against the 26.4.1 API (an alpha build) but has not been loaded on a 26.x server |
 
 Do not treat this as a finished release until those "not yet" items are done.
@@ -65,8 +67,13 @@ Do not treat this as a finished release until those "not yet" items are done.
 ## Real-server test
 
 `scripts/e2e/e2e_paper_server.py` downloads Paper, loads the JAR and runs the real-server checks (S01–S16). It needs you to
-accept the **Minecraft EULA** explicitly (`--accept-eula`, or the `accept_eula` box in the manual GitHub Actions run). It has
-**not been run against a real Paper server yet**; only its HTTP/MCP client half was exercised against the Java gateway.
+accept the **Minecraft EULA** explicitly (`--accept-eula`, or the `accept_eula` box in the manual GitHub Actions run). It
+passed on Paper 1.21.11 build 133 on 21 Dec 2026 (113 checks, 0 failures).
+
+`scripts/e2e/e2e_paper_ai_chat.py` does the same for the in-game AI Chat (tests T01–T12): scripted Minecraft clients
+(mineflayer) join a real Paper server and type `@ai ...`, while a stand-in HTTP server plays the AI provider in the four wire
+formats the plugin supports. 143 checks passed on 22 Dec 2026; test T05 ("a real AI answers") is reported as *not tested*.
+In GitHub Actions: *Run workflow*, tick `run_chat_test` and `accept_eula`.
 
 ## License
 

@@ -1,6 +1,6 @@
 # `/umcp regenerate` và `/umcp revoke`
 
-> **Trạng thái kiểm thử:** hành vi của lõi (tạo thông tin mới, vô hiệu thông tin cũ, cắt phiên, lưu bền) đã được kiểm thử tự động bằng test đơn vị, bằng SDK MCP chính thức (Python và TypeScript) kết nối thật tới cổng HTTP của lõi, và bằng kiểm tra đột biến. **Lệnh `/umcp regenerate` trong game trên server Paper thật chưa được chạy.** Xem [bao-cao-kiem-thu.md](bao-cao-kiem-thu.md).
+> **Trạng thái kiểm thử:** hành vi của lõi (tạo thông tin mới, vô hiệu thông tin cũ, cắt phiên, lưu bền) đã được kiểm thử tự động bằng test đơn vị, bằng SDK MCP chính thức (Python và TypeScript) kết nối thật tới cổng HTTP của lõi, và bằng kiểm tra đột biến. Trên **server Paper 1.21.11 thật** (CI, 21-12-2026), `/umcp regenerate all|token|endpoint confirm` và `/umcp revoke all confirm` đã chạy qua console (mục S09-S12 của báo cáo): credentials cũ bị từ chối ngay, session và luồng SSE đang mở bị cắt. Ngày 22-12-2026, một người chơi thường gõ `/umcp regenerate confirm` hay `/umcp revoke confirm` bị từ chối và `credentials.json` không đổi. **Chưa chạy** khi do một OP gõ trong game. Xem [bao-cao-kiem-thu.md](bao-cao-kiem-thu.md).
 
 ## 1. Cú pháp
 

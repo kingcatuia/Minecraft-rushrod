@@ -8,7 +8,7 @@ Người chơi -> chat Minecraft -> plugin UMCP -> nhà cung cấp AI -> công c
 
 Không có tài khoản hay bot AI nào đăng nhập server: AI chỉ "nói" qua plugin.
 
-> **Trạng thái kiểm thử.** Phần lõi (vòng lặp gọi công cụ, lịch sử, giới hạn, quyền, định dạng chat, bộ chuyển đổi nhà cung cấp) có test tự động, nhưng chỉ với **AI giả lập theo kịch bản và máy chủ HTTP giả lập**, và với luồng chính giả. **Chưa có lần nào gọi dịch vụ AI thật** (OpenAI, Anthropic, Google) và **chưa chạy trên server Paper thật**. Plugin không tuyên bố tương thích với nhà cung cấp nào cho đến khi bạn thử thật. Bảng kiểm thử ở cuối tài liệu.
+> **Trạng thái kiểm thử.** Phần lõi (vòng lặp gọi công cụ, lịch sử, giới hạn, quyền, định dạng chat, bộ chuyển đổi nhà cung cấp) có test tự động với AI giả lập theo kịch bản và máy chủ HTTP giả lập. Ngày 22-12-2026, **11 trên 12 mục** của bảng ở cuối tài liệu đã chạy trên **server Paper 1.21.11 thật** (143 kiểm tra, 0 lỗi): client Minecraft do script điều khiển tự gõ `@ai` và lệnh `/umcp`, còn nhà cung cấp AI là **máy chủ giả lập**. **Chưa có lần nào gọi dịch vụ AI thật** (OpenAI, Anthropic, Google): mục 5 ("AI thật trả lời") chưa chạy. Plugin không tuyên bố tương thích với nhà cung cấp nào cho đến khi bạn thử thật. Bảng kiểm thử ở cuối tài liệu.
 
 ## 1. Hai kết nối khác nhau
 
@@ -139,21 +139,23 @@ Không có nhà cung cấp nào được tuyên bố là "đã hỗ trợ": các
 
 ## 9. Bảng kiểm thử (12 mục của đặc tả mục 13)
 
-"Mô phỏng" nghĩa là chạy tự động với AI giả lập theo kịch bản, máy chủ HTTP giả lập, luồng chính giả, không phải server hay dịch vụ AI thật.
+"Mô phỏng" nghĩa là chạy tự động với AI giả lập theo kịch bản, máy chủ HTTP giả lập, luồng chính giả, không phải server hay dịch vụ AI
+thật. "Paper thật" là lần chạy ngày 22-12-2026 trên Paper 1.21.11 (job `paper-chat-test`): server thật, client Minecraft thật do script
+(mineflayer) điều khiển, nhưng nhà cung cấp AI vẫn là **máy chủ giả lập**. "AI thật" là một dịch vụ OpenAI, Anthropic hay Google thật.
 
-| # | Mục | Mô phỏng | Thật (Paper + AI thật) |
-|---|---|---|---|
-| 1 | Người chơi vào server | Không áp dụng | **Chưa** |
-| 2 | Gõ `@ai` | Nhận diện từ khóa: có test | **Chưa** (bộ lắng nghe `AsyncChatEvent` chưa chạy trên Paper) |
-| 3 | Plugin nhận được | Dùng bộ nhận giả: có | **Chưa** |
-| 4 | Nhà cung cấp nhận yêu cầu | Máy chủ giả: kiểm tra hình dạng yêu cầu theo tài liệu từng nhà cung cấp | **Chưa** (chưa gọi dịch vụ thật nào) |
-| 5 | AI trả lời thật | AI giả theo kịch bản | **Chưa** |
-| 6 | AI gọi công cụ MCP | Qua bộ máy MCP thật với tool thử `test_*` | **Chưa** (với công cụ Minecraft thật) |
-| 7 | Server thực thi | Luồng chính giả | **Chưa** |
-| 8 | Kết quả về chat | Bộ nhận giả | **Chưa** |
-| 9 | Hội thoại nhiều lượt | Có test (riêng từng người, giới hạn, hết hạn) | **Chưa** (với AI thật) |
-| 10 | Đổi nhà cung cấp | Trạng thái và kiểm tra kết nối: có test | **Chưa** (lệnh `/umcp chat provider` và ghi `config.yml` trên Paper) |
-| 11 | Phân quyền người chơi | Logic giao ba lớp: có test | **Chưa** (quyền Bukkit thật, LuckPerms) |
-| 12 | Hiệu năng server | Luồng chính giả vẫn phản hồi khi nhiều yêu cầu chạy | **Chưa đo** TPS trên server thật |
+| # | Mục | Mô phỏng | Paper thật + AI giả lập | AI thật |
+|---|---|---|---|---|
+| 1 | Người chơi vào server | Không áp dụng | **Đạt** (client do script điều khiển, chưa phải người) | Không áp dụng |
+| 2 | Gõ `@ai` | Nhận diện từ khóa: có test | **Đạt**: chat công khai không lộ dòng `@ai`, người hỏi chỉ nhận bản lặp riêng | Không áp dụng |
+| 3 | Plugin nhận được | Dùng bộ nhận giả: có | **Đạt**: `audit.log` ghi `chat.request` (không có nội dung câu hỏi) | Không áp dụng |
+| 4 | Nhà cung cấp nhận yêu cầu | Máy chủ giả: kiểm tra hình dạng yêu cầu theo tài liệu từng nhà cung cấp | **Đạt**: đúng khóa, model, tin nhắn, danh sách công cụ; không lộ token, endpoint, khóa API | **Chưa** (chưa gọi dịch vụ thật nào) |
+| 5 | AI trả lời thật | AI giả theo kịch bản | **Không chạy** (cần dịch vụ thật) | **Chưa** |
+| 6 | AI gọi công cụ MCP | Qua bộ máy MCP thật với tool thử `test_*` | **Đạt** với công cụ Minecraft thật: `set_time`, `set_block`, `get_block`, `list_players`, `server_info` | **Chưa** (mô hình thật có gọi đúng không) |
+| 7 | Server thực thi | Luồng chính giả | **Đạt**: thời gian và khối của server thật đổi, đối chiếu bằng lệnh của server | Không áp dụng |
+| 8 | Kết quả về chat | Bộ nhận giả | **Đạt** | Không áp dụng |
+| 9 | Hội thoại nhiều lượt | Có test (riêng từng người, giới hạn, hết hạn) | **Đạt** | **Chưa** (với mô hình thật) |
+| 10 | Đổi nhà cung cấp | Trạng thái và kiểm tra kết nối: có test | **Đạt**: cả bốn dạng yêu cầu, `/umcp chat provider` ghi `config.yml`, còn nguyên sau khởi động lại | **Chưa** |
+| 11 | Phân quyền người chơi | Logic giao ba lớp: có test | **Đạt** với OP, người chơi thường và `permissions.yml`; chưa thử LuckPerms | Không áp dụng |
+| 12 | Hiệu năng server | Luồng chính giả vẫn phản hồi khi nhiều yêu cầu chạy | **Đạt**: TPS 20,0 với 7 client và 3 yêu cầu đồng thời; chỉ có máy CI nhỏ, chưa thử server đông người | Không áp dụng |
 
-Chi tiết và phiếu kiểm thử thật từng bước: [bao-cao-kiem-thu.md](bao-cao-kiem-thu.md).
+Chi tiết, giới hạn và cách chạy lại: [bao-cao-kiem-thu.md](bao-cao-kiem-thu.md) (mục 2.4 và 4).
