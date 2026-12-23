@@ -1,14 +1,14 @@
 # Build, kiểm thử và CI
 
-> **Tình trạng thật (22-12-2026):** dự án **đã build thành công bằng Maven trên GitHub Actions** (repo
+> **Tình trạng thật (23-12-2026):** dự án **đã build thành công bằng Maven trên GitHub Actions** (repo
 > `kingcatuia/Minecraft-rushrod`). Lần build biên dịch với `paper-api` thật, chạy 194 test lõi + 122 test phần Paper bằng
 > Surefire, tạo `UniversalMinecraftMCP.jar` (khoảng 414 KB), rồi chạy hai bộ E2E bằng SDK MCP chính thức (Python 76/76,
 > TypeScript 47/47).
 >
 > JAR đó **đã được nạp vào một server Paper 1.21.11 thật** (job `paper-test`, lần chạy 50698601232): 16 mục kiểm thử của
-> đặc tả đều đạt, 113 kiểm tra, 0 lỗi. Ngày 22-12-2026 job `paper-chat-test` (lần chạy 51029317319) chạy **11 trong 12 mục
-> của AI Chat** trên Paper thật với client Minecraft do script điều khiển và một nhà cung cấp AI **giả lập**: 143 kiểm tra,
-> 0 lỗi. **Nhưng** mục 5 (AI thật trả lời) **chưa chạy**, chưa có người chơi thật nào vào server trong các lần thử, và chưa thử
+> đặc tả đều đạt, 113 kiểm tra, 0 lỗi. Ngày 22 và 23-12-2026 job `paper-chat-test` (lần chạy cuối 51302147646) chạy **11 trong 12 mục
+> của AI Chat** trên Paper thật với client Minecraft do script điều khiển và một nhà cung cấp AI **giả lập**: 171 kiểm tra,
+> 0 lỗi (gồm cả 18 công cụ Minecraft mà AI Chat được phép dùng). **Nhưng** mục 5 (AI thật trả lời) **chưa chạy**, chưa có người chơi thật nào vào server trong các lần thử, và chưa thử
 > Paper 26.x. Build xanh không chứng minh những phần đó. Xem [báo cáo kiểm thử](bao-cao-kiem-thu.md).
 >
 > Môi trường nơi mã nguồn được viết vẫn không tải được Maven Central (`repo.maven.apache.org`) và kho của Paper
@@ -97,8 +97,8 @@ Chat trong game (`@ai`) **không** nằm trong script này vì cần client Mine
 Script `scripts/e2e/e2e_paper_ai_chat.py` chạy 12 mục kiểm thử AI Chat (T01-T12) trên một server Paper thật. Các "người chơi" là
 client Minecraft thật do [mineflayer](https://github.com/PrismarineJS/mineflayer) điều khiển (`scripts/e2e/chat_bot.mjs`); họ gõ
 `@ai ...` và lệnh `/umcp ...` vào chat. Nhà cung cấp AI là một **máy chủ HTTP giả lập** (`scripts/e2e/mock_ai_server.py`) nói đúng
-bốn dạng yêu cầu của plugin. Nó đã chạy hai lần trên Paper 1.21.11 build 133 (GitHub Actions, 22-12-2026): lần hai đạt
-143/143 kiểm tra; mục T05 (AI thật trả lời) được báo là *NOT TESTED*, không đếm là đạt hay hỏng.
+bốn dạng yêu cầu của plugin. Nó đã chạy năm lần trên Paper 1.21.11 build 133 (GitHub Actions, 22 và 23-12-2026): lần năm đạt
+171/171 kiểm tra; mục T05 (AI thật trả lời) được báo là *NOT TESTED*, không đếm là đạt hay hỏng.
 
 ```bash
 pip install pyyaml
@@ -127,7 +127,7 @@ File `.github/workflows/build.yml`:
 |---|---|---|---|
 | `build` | mỗi lần push vào `main`/`master` và mỗi pull request | `mvn -B -ntp package` (kèm test đơn vị), kiểm tra bên trong JAR (`scripts/ci/inspect_jar.py`), đưa JAR + sha256 lên mục Artifacts, chạy E2E với SDK Python và TypeScript chính thức trên chính các lớp Maven vừa build | **Có**, xanh (20-12-2026) |
 | `paper-test` | **chạy tay** (Actions → *Build and test* → *Run workflow*), phải đánh dấu `run_paper_test` **và** `accept_eula` | tải Paper, chạy `e2e_paper_server.py`, in log server (đã che token) vào log của job và bảng kết quả S01-S16 vào trang tóm tắt của lần chạy, đưa báo cáo + log lên Artifacts | **Có**, xanh (21-12-2026, Paper 1.21.11: 16/16 mục, 113 kiểm tra) |
-| `paper-chat-test` | **chạy tay**, phải đánh dấu `run_chat_test` **và** `accept_eula` | tải Paper, cài mineflayer, chạy `e2e_paper_ai_chat.py` (T01-T12 với máy chủ AI giả lập), in log server (đã che bí mật) vào log của job và bảng kết quả vào trang tóm tắt, đưa báo cáo + log đã che lên Artifacts `paper-chat-test-logs` | **Có**, xanh (22-12-2026, Paper 1.21.11: 143 kiểm tra, 0 lỗi; mục T05 chưa chạy). Lần đầu 141/143 vì hai sai sót của script, đã sửa |
+| `paper-chat-test` | **chạy tay**, phải đánh dấu `run_chat_test` **và** `accept_eula` | tải Paper, cài mineflayer, chạy `e2e_paper_ai_chat.py` (T01-T12 với máy chủ AI giả lập), in log server (đã che bí mật) vào log của job và bảng kết quả vào trang tóm tắt, đưa báo cáo + log đã che lên Artifacts `paper-chat-test-logs` | **Có**, xanh (23-12-2026, Paper 1.21.11: 171 kiểm tra, 0 lỗi; mục T05 chưa chạy). Lần đầu của mỗi đợt có kiểm tra đỏ (sai sót của script; và một lỗi nhỏ thật của plugin ở `broadcast_message`), đã sửa |
 | `paper-26-compile` | chạy tay, đánh dấu `compile_for_paper_26` | biên dịch + chạy test đơn vị + kiểm tra JAR với API Paper 26.x (profile `paper-26`, JDK 25) và in phiên bản `paper-api` đã được chọn | **Có**, xanh (20-12-2026) |
 
 **Lấy file JAR:** Actions → chọn một lần chạy `build` đã xanh → cuối trang, mục *Artifacts* → `UniversalMinecraftMCP-jar` (gồm
@@ -160,7 +160,7 @@ máy chủ lưu trữ riêng), nhưng đọc được log của job. Vì thế m
 - Script `e2e_paper_server.py`: đã chạy một lần trên Paper thật và đạt ngay. Nó chạy không giao diện, chế độ offline, thế giới
   phẳng, **không có người chơi**; vì vậy chưa kiểm tra: gợi ý Tab, LuckPerms, TLS và reverse proxy, Paper 26.x. Một lần chạy
   xanh trên một runner của GitHub chưa nói gì về máy của bạn.
-- Script `e2e_paper_ai_chat.py`: đã chạy hai lần trên Paper thật (lần hai 143/143), với client Minecraft do script điều khiển
+- Script `e2e_paper_ai_chat.py`: đã chạy năm lần trên Paper thật (lần năm 171/171), với client Minecraft do script điều khiển
   và nhà cung cấp AI giả lập. Nó đã kiểm tra lệnh `/umcp` do người chơi gõ, quyền Bukkit (OP, người chơi thường, `permissions.yml`),
-  bộ lắng nghe chat `@ai`, `set_time` và `set_block`. Chưa kiểm tra: **một dịch vụ AI thật trả lời** (T05), LuckPerms, plugin chat
-  khác cùng lắng nghe chat, client chính thức và chat có chữ ký, `set_weather`, `fill_blocks`, nhóm `player` và nhóm `chat`.
+  bộ lắng nghe chat `@ai` và 18 công cụ Minecraft (mọi công cụ AI Chat được phép dùng). Chưa kiểm tra: **một dịch vụ AI thật trả lời** (T05), LuckPerms, plugin chat
+  khác cùng lắng nghe chat, client chính thức và chat có chữ ký, thi hành thật của `run_command`.

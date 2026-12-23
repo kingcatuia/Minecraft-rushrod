@@ -1,6 +1,6 @@
 # Báo cáo kiểm thử
 
-Universal Minecraft MCP Connector · tác giả **King Cat Uia** · cập nhật 22-12-2026
+Universal Minecraft MCP Connector · tác giả **King Cat Uia** · cập nhật 23-12-2026
 
 ## 0. Đọc trước: dự án CHƯA được đánh dấu hoàn thành (còn đúng một mục bắt buộc)
 
@@ -16,7 +16,7 @@ trường kiểm thử không có (và tôi không xin khóa của bạn). Vì v
 | Build bằng Maven ra `UniversalMinecraftMCP.jar` | **Đã build thành công trên GitHub Actions (20-12-2026 và các lần sau):** `mvn -B -ntp package` xanh, JAR khoảng 414 KB (mục 2.1). Nơi viết mã không tải được `repo.maven.apache.org` và `repo.papermc.io` (proxy trả HTTP 403), nên JAR lấy từ mục *Artifacts* của lần chạy trên GitHub. |
 | Chạy plugin trên server Paper thật | **Đã chạy** trên Paper **1.21.11 build 133** (Temurin 21.0.13, GitHub Actions): plugin nạp được, phục vụ MCP, tắt và bật lại sạch (mục 2.3), và nhận chat của người chơi (mục 2.4). Giới hạn: máy chủ chạy không giao diện, chế độ offline, thế giới phẳng; "người chơi" ở mục 2.4 là **client Minecraft thật do script điều khiển** (mineflayer), không phải người; chưa thử Paper 26.x. |
 | 16 mục kiểm thử thực tế (mục 10 của đặc tả) | **16/16 đạt trên Paper 1.21.11** (113 kiểm tra, 0 lỗi; mục 2.3 và 3). Các giới hạn nằm ngay trong từng mục. |
-| 12 mục kiểm thử AI Chat (mục 13 của đặc tả) | **11/12 đạt trên Paper 1.21.11** (143 kiểm tra, 0 lỗi; mục 2.4 và 4). **Mục 5 (AI thật trả lời) chưa chạy.** Các mục còn lại dùng **AI giả lập**: một máy chủ HTTP của chúng tôi nói đúng bốn dạng yêu cầu mà plugin hỗ trợ; nó chứng minh đường truyền chứ không chứng minh dịch vụ AI thật chấp nhận yêu cầu. |
+| 12 mục kiểm thử AI Chat (mục 13 của đặc tả) | **11/12 đạt trên Paper 1.21.11** (171 kiểm tra, 0 lỗi, gồm cả việc chạy thật 18 công cụ Minecraft mà AI Chat được phép dùng; mục 2.4 và 4). **Mục 5 (AI thật trả lời) chưa chạy.** Các mục còn lại dùng **AI giả lập**: một máy chủ HTTP của chúng tôi nói đúng bốn dạng yêu cầu mà plugin hỗ trợ; nó chứng minh đường truyền chứ không chứng minh dịch vụ AI thật chấp nhận yêu cầu. |
 | Tương thích ChatGPT / Claude / Gemini | **Không tuyên bố.** Dạng yêu cầu của OpenAI, Anthropic, Gemini viết theo tài liệu chính thức và chạy được với AI giả lập; chưa lần nào gọi dịch vụ thật. Hướng dẫn kết nối dựa trên tài liệu chính thức đã đọc, chưa thử thật. |
 
 Các kết quả ở mục 2.1 và 2.2 là của **kiểm thử mô phỏng**: chúng cho thấy logic của lõi đúng với những gì test kiểm tra,
@@ -105,20 +105,23 @@ Những điều lần chạy này đã chứng minh (đều đối chiếu với
 
 **Lần chạy này KHÔNG chứng minh:** chưa có người chơi nào vào server (`online_players` luôn là 0, chế độ offline, thế giới
 phẳng do script tạo; người chơi do script điều khiển chỉ có ở lần chạy AI Chat, mục 2.4); chỉ nhóm `read` và `set_time`
-(qua phê duyệt) được chạy ở lần này, còn `set_weather`, `set_block`, `fill_blocks`, nhóm `player` chưa (`set_block` đã
-chạy ở mục 2.4); quyền trong game (Bukkit permission, LuckPerms), gợi ý Tab, lệnh `/umcp` do người chơi gõ chưa (quyền và
+(qua phê duyệt) được chạy ở lần này; các công cụ ghi khác (`set_weather`, `set_block`, `fill_blocks`, nhóm `player`
+và `chat`) chưa chạy ở lần này, chúng chạy ở mục 2.4; quyền trong game (Bukkit permission, LuckPerms), gợi ý Tab, lệnh `/umcp` do người chơi gõ chưa (quyền và
 lệnh của người chơi: mục 2.4); TLS tích hợp và reverse proxy thật chưa; mục 16 là 8 client thô + SDK chính thức chứ
 **không** phải nhiều nền tảng AI; máy CI chậm hơn và trống hơn một server thật nên TPS 20 không nói gì về server đông
 người; Paper 26.x và `pause-when-empty` (X01) chưa chạy; chỉ có **một** lần chạy, chưa lặp lại nhiều lần.
 
-### 2.4. Trên server Paper thật, AI Chat (22-12-2026, GitHub Actions, job `paper-chat-test`)
+### 2.4. Trên server Paper thật, AI Chat (22 và 23-12-2026, GitHub Actions, job `paper-chat-test`)
 
-Hai lần chạy, cả hai khởi chạy tay với `run_chat_test`, `accept_eula` (bạn đã đồng ý EULA), Paper `1.21.11`, Java 21:
+Năm lần chạy, đều khởi chạy tay với `run_chat_test`, `accept_eula` (bạn đã đồng ý EULA), Paper `1.21.11`, Java 21. Lần 1-2 (22-12-2026) chạy T01-T12. Lần 3-5 (23-12-2026) thêm phần mở rộng của T06/T07 cho các công cụ chưa ai chạy thật: `set_weather`, `set_gamemode`, `give_item`, `teleport_player`, `fill_blocks`, `broadcast_message`, `send_message`, `kick_player`, `list_plugins`, `get_player_info` (với người chơi thật đang online), rồi `get_highest_block` và `scan_area` (trước đó chỉ cổng ngoài đã chạy hai công cụ này):
 
 | Lần | Commit | Kết quả |
 |---|---|---|
 | 1 | `9443fd9` (run 51027080119) | **141/143.** Hai kiểm tra đỏ đều là **sai sót của script**, không phải lỗi plugin: (a) script kỳ vọng dòng "AI chat is off." khi AI chat tắt, trong khi plugin **cố ý** không đụng tới chat lúc tắt (`@ai` khi đó chỉ là chữ thường, xem javadoc của `ChatListener`); (b) bộ quét log báo nhầm các dòng WARN *bình thường* khi nhà cung cấp AI không kết nối được (chúng chứa tên lớp `ConnectException`). Lần này còn lộ ra một điểm nhỏ của plugin: mỗi yêu cầu AI thất bại ghi **hai** dòng WARN giống nhau. |
 | 2 | `ad9a0a4` (run 51029317319) | **143/143 đạt, 0 lỗi, 0 bỏ qua**; phần kiểm thử chạy 4 phút 19 giây. Script đã sửa (a), (b); plugin chỉ còn ghi **một** dòng WARN cho mỗi yêu cầu thất bại. 141 kiểm tra chung của hai lần đều đạt cả hai lần. |
+| 3 | `8f1316f` (run 51249434316) | **168/169.** Lần đầu của phần mở rộng. Một kiểm tra đỏ là **sai sót của script**: cờ `isRaining` của mineflayer ra ngược với thực tế (sai khi mức mưa phía client đã là 1, đúng sau khi mưa đã tạnh), nên kiểm tra "client của người chơi khác được báo trời mưa" đỏ, còn kiểm tra "trời tạnh" thì đạt **một cách rỗng** (cờ không bao giờ lên đúng). Lần này còn lộ ra một lỗi nhỏ **thật của plugin**: `broadcast_message` báo `delivered_to: 4` khi chỉ có 3 người chơi, vì `Server#broadcast` đếm cả console. |
+| 4 | `2f6206c` (run 51251063293; plugin sửa ở `d041549`) | **169/169 đạt, 0 lỗi, 0 bỏ qua**; phần kiểm thử chạy 5 phút 11 giây. Script đọc **mức mưa/sấm** của client (thứ trò chơi dùng để vẽ thời tiết) thay vì cờ, và kiểm tra "trời tạnh" đòi cả hai mức về 0; `broadcast_message` nay báo đúng `delivered_to: 3` và script đòi đúng 3. |
+| 5 | `cf07f2f` (run 51302147646) | **171/171 đạt, 0 lỗi, 0 bỏ qua**; phần kiểm thử chạy 5 phút 32 giây. Thêm hai kiểm tra: `get_highest_block` và `scan_area` được hỏi qua `@ai`; lời mô tả của các kiểm tra thời tiết sửa thành "trên 0,9" cho đúng với điều chúng kiểm. |
 
 | Thứ | Giá trị |
 |---|---|
@@ -127,9 +130,9 @@ Hai lần chạy, cả hai khởi chạy tay với `run_chat_test`, `accept_eula
 | Người chơi | 2 đến 7 client Minecraft 1.21.11 thật cùng lúc, do [mineflayer](https://github.com/PrismarineJS/mineflayer) 4.37.1 (Node 22) điều khiển, đăng nhập chế độ offline; họ **tự gõ** `@ai ...` và lệnh `/umcp ...` vào chat như người chơi (2 OP, 2 người chơi thường, 4 người chơi cho bài tải) |
 | Nhà cung cấp AI | **AI giả lập** `scripts/e2e/mock_ai_server.py`: máy chủ HTTP nói đúng bốn dạng yêu cầu của plugin (OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Gemini generateContent), kiểm khóa API, ghi mọi yêu cầu, trả lời theo từ khóa (gọi công cụ, nhớ lại lịch sử, trả chậm, lỗi HTTP, cố ý nói ra bí mật, vòng lặp công cụ vô hạn) |
 | Cách chạy | `scripts/e2e/e2e_paper_ai_chat.py` (ba giai đoạn: A chính, B `umcp restart` + `allowed-groups` + hết thời gian, C khởi động lại cả server + nhóm `console` bật + người chơi thường có `umcp.chat.use`) |
-| Kết quả | T01 13 · T02 9 · T03 3 · T04 9 · **T05 chưa chạy** · T06 7 · T07 4 · T08 5 · T09 11 · T10 25 · T11 35 · T12 22 = **143 kiểm tra đạt, 0 lỗi** |
+| Kết quả (lần 5) | T01 14 · T02 9 · T03 3 · T04 9 · **T05 chưa chạy** · T06 12 · T07 26 · T08 5 · T09 11 · T10 25 · T11 35 · T12 22 = **171 kiểm tra đạt, 0 lỗi** (lần 2: 143) |
 
-Những điều lần chạy này đã chứng minh (đối chiếu với **chính server** và với **phía nhà cung cấp**, không với bản giả của plugin):
+Những điều các lần chạy này đã chứng minh (đối chiếu với **chính server** và với **phía nhà cung cấp**, không với bản giả của plugin):
 
 - **Chat thật:** người chơi gõ `@ai ping` vào chat công khai; plugin nhận (sự kiện chat bị hủy: người chơi khác và console không
   thấy dòng đó; người hỏi chỉ nhận bản lặp riêng và câu trả lời `[AI]`). Tiền tố không phân biệt hoa/thường; `@aiping` là chat
@@ -142,6 +145,24 @@ Những điều lần chạy này đã chứng minh (đối chiếu với **chí
   (kể cả chuỗi hai vòng). Thời gian của server thật đổi (đối chiếu `time query daytime`), khối vàng thật xuất hiện (đối chiếu
   `execute if block`), `list_players` trả đúng tên người chơi đang online; `audit.log` ghi `tool.call` với `origin` là
   `chat:<tên>`; chat hiện kết quả và dòng "Tools used: ...". Cổng MCP bên ngoài vẫn phục vụ song song.
+- **Phần còn lại của 18 công cụ mà AI Chat được phép dùng (lần 3-5):** AI giả lập gọi từng công cụ với đúng tham số được
+  yêu cầu (từ khóa `calltool <tên> <json>`); hiệu quả được đối chiếu **không** bằng câu trả lời của chính công cụ mà bằng
+  server (`data get entity`, `execute if block`, `list_worlds`) hoặc bằng thứ client của một người chơi khác nhìn thấy.
+  `get_highest_block`: `highest_y` đúng một khối dưới chân người chơi, loại khối và lớp không khí phía trên khớp console;
+  `scan_area` bán kính 1 đếm 27 khối thật (9 không khí, 9 đất, 9 cỏ, không khối nào ở chunk chưa nạp). `set_weather` mưa,
+  sấm (có `duration_seconds`), tạnh: `list_worlds` đọc lại `raining`/`thundering`, mức mưa/sấm phía client của người chơi
+  khác lên trên 0,9 (đầy là 1) rồi về đúng 0. `set_gamemode` survival/adventure/creative: `playerGameType` của server là
+  0/2/1, client ở chế độ adventure. `give_item` 3 bánh mì: kho đồ trong dữ liệu server tăng đúng 3 và client thấy;
+  `command_block` bị từ chối ("can never be given") và kho không có. `teleport_player`: `Pos` trong dữ liệu server đúng
+  tọa độ yêu cầu; đích nằm trong khối đặc bị từ chối và người chơi không nhúc nhích; `get_player_info` trả đúng tên, vị
+  trí khối và chế độ chơi. `fill_blocks` kính 4×2×3 = 24 khối (hai góc và một khối giữa là kính theo `execute if block`,
+  khối kề bên thì không; tool báo placed 24), `only_air` bỏ qua cả 24, vùng 8000 khối bị giới hạn 4096 chặn và không đổi
+  gì, điền lại `air` thì kính biến mất. `broadcast_message`: cả ba người chơi nhận `[AI] E2E broadcast hello` và
+  `delivered_to` là 3; `send_message`: chỉ người được gọi tên nhận, người chơi không online bị từ chối. `kick_player`:
+  từ chối kick OP; kick người chơi thường thì console ghi `lost connection: e2e kick`, client nhận lý do và người đó vào
+  lại được. `list_plugins` (nhóm `admin`, bật ở giai đoạn C): liệt kê `UniversalMinecraftMCP` đang bật, ghi `tool.call`
+  nhóm `admin`. Mỗi lời gọi ở giai đoạn A (25 lời gọi) có đúng một dòng `tool.call` trong `audit.log` (`origin`
+  `chat:<tên>`, đúng nhóm, đúng trạng thái ok/error), và nhà cung cấp thấy đúng hai yêu cầu cho mỗi lời gọi.
 - **Hội thoại nhiều lượt:** câu sau dựa vào câu trước; lịch sử riêng từng người, bị giới hạn bởi `max-turns`, `/umcp chat clear`
   chỉ xóa của người gõ, bị bỏ khi người chơi rời server.
 - **Đổi nhà cung cấp:** `/umcp chat provider <id>` cho cả bốn dạng yêu cầu: `config.yml` được ghi lại, câu hỏi kế tiếp đi theo dạng
@@ -172,11 +193,16 @@ Những điều lần chạy này đã chứng minh (đối chiếu với **chí
   như người chơi thật; chưa dùng client Minecraft chính thức; chat có chữ ký (`online-mode=true`) chưa thử.
 - Quyền thử bằng OP và một quyền cha trong `permissions.yml`; LuckPerms thật chưa thử; plugin chat khác (định dạng chat, cầu nối
   Discord) cùng lắng nghe `@ai` chưa thử.
-- Máy CI nhỏ, thế giới phẳng, không quái vật, tối đa 7 người chơi giả: không nói gì về server đông người. Chỉ **hai** lần chạy.
+- Máy CI nhỏ, thế giới phẳng, không quái vật, tối đa 7 người chơi giả: không nói gì về server đông người. Chỉ **năm** lần chạy (hai cho T01-T12, ba cho phần mở rộng), mỗi lần trên một máy CI mới.
 - `/umcp chat provider` đã ghi đúng giá trị vào `config.yml` (nạp lại được sau khi khởi động), nhưng việc nó có giữ **chú thích**
   trong file hay không chưa được kiểm tra.
-- Mới chạy `set_time`, `set_block`, `get_block`, `list_players`, `server_info` qua AI Chat; `set_weather`, `fill_blocks`, nhóm
-  `player` và công cụ nhóm `chat` chưa chạy trên server thật.
+- 18 trong 19 công cụ đã chạy trên Paper thật: mọi công cụ mà AI Chat được phép dùng (nhóm `read`, `chat`, `player`,
+  `world` và `list_plugins` của nhóm `admin`) đều đã được AI giả lập gọi qua `@ai` và thi hành thật (mục 2.4); cổng ngoài
+  cũng đã chạy nhóm `read` và `set_time` (mục 2.3). **`run_command`** (nhóm `console`) chưa từng được **thi hành**: ở cổng
+  ngoài nó mới chỉ được thử ở chiều bị từ chối (nhóm đang tắt), còn AI Chat không bao giờ đưa nó cho mô hình. Mỗi công
+  cụ chỉ được thử vài tình huống (đường chạy thường và vài lỗi chính), không phải mọi tổ hợp tham số: chưa thử thế giới
+  khác qua `world`, `safe=false` của `teleport_player`, kho đồ đầy (`not_given_inventory_full`), chế độ spectator, vùng
+  điền lớn đến mức chạm hạn chót thời gian (`complete: false`).
 
 ## 3. 16 mục kiểm thử bắt buộc (mục 10 của đặc tả)
 
@@ -204,19 +230,19 @@ Cột "Paper thật" là kết quả lần chạy 21-12-2026 (mục 2.3); cột 
 
 ## 4. 12 mục kiểm thử AI Chat (mục 13 của đặc tả)
 
-Cột "Paper thật" là kết quả lần chạy 22-12-2026 (mục 2.4, run 51029317319: 143/143), do `scripts/e2e/e2e_paper_ai_chat.py`
+Cột "Paper thật" là kết quả các lần chạy 22-12-2026 (mục 2.4, run 51029317319: 143/143) và 23-12-2026 (run 51302147646: 171/171, thêm phần mở rộng của T06 và T07), do `scripts/e2e/e2e_paper_ai_chat.py`
 tạo ra (mục 6.1). "AI giả lập" nghĩa là nhà cung cấp AI là `scripts/e2e/mock_ai_server.py`, **không** phải dịch vụ thật:
 mọi dòng đạt ở đây chứng minh đường truyền và hành vi của plugin, không chứng minh một dịch vụ AI thật hoạt động.
 
-| # | Mục | Bằng chứng mô phỏng đã có | Paper thật (22-12-2026) |
+| # | Mục | Bằng chứng mô phỏng đã có | Paper thật (22 và 23-12-2026) |
 |---|---|---|---|
-| 1 | Người chơi vào server | Không mô phỏng được | **ĐẠT** (T01, 13/13): ba client Minecraft thật (mineflayer) đăng nhập và xuất hiện trong `list` của console, console ghi `joined the game`, không client nào bị kick; Paper khởi động hai lần (lần hai sau khi dừng sạch, mã thoát 0) và hai client vào lại. Là client do script điều khiển, chế độ offline; chưa phải người thật |
+| 1 | Người chơi vào server | Không mô phỏng được | **ĐẠT** (T01, 14/14): ba client Minecraft thật (mineflayer) đăng nhập và xuất hiện trong `list` của console, console ghi `joined the game`, không client nào bị kick hay mất kết nối ngoài ý muốn; Paper khởi động hai lần (lần hai sau khi dừng sạch, mã thoát 0) và hai client vào lại; người chơi bị `kick_player` kick cố ý (T07) vào lại được. Là client do script điều khiển, chế độ offline; chưa phải người thật |
 | 2 | Gõ `@ai` | `ChatUnitTests.extractPromptKnowsWhatIsAndIsNotATrigger`, `thePrefixMustBeOneWord` (nhận diện từ khóa) | **ĐẠT** (T02, 9/9): `@ai ping` trong chat công khai bị plugin nhận: người chơi khác và console không thấy dòng đó, người hỏi chỉ nhận bản lặp riêng và câu trả lời `[AI]`; `@AI` cũng được; `@aiping` là chat thường; `@ai` trơ trọi chỉ nhận gợi ý; đối chứng: chat thường tới được người khác và không tạo yêu cầu AI |
 | 3 | Plugin nhận được tin nhắn | `ChatServiceTest.aPlainAnswerReachesThePlayerWithMarkdownRemovedAndBecomesHistory` (từ điểm vào của lõi) | **ĐẠT** (T03, 3/3): `audit.log` ghi đúng một `chat.request` (người chơi, nhà cung cấp, độ dài câu hỏi; không có nội dung câu hỏi, cả console cũng không); `/umcp chat` của chính người chơi đếm 1 lượt trong hội thoại của họ |
 | 4 | Provider nhận được yêu cầu | `ProviderWireTest` (28): dạng yêu cầu/phản hồi của bộ chuyển đổi OpenAI, Anthropic, Gemini **theo tài liệu chính thức**, với máy chủ HTTP giả | **ĐẠT** (T04, 9/9) với **AI giả lập**: nhà cung cấp nhận đúng một `POST /chat/completions` với khóa API đúng, tên model đúng, tin nhắn cuối đúng phần sau `@ai`, system prompt nêu tên người chơi, danh sách công cụ của OP (read, chat, player, world; không có `run_command`); thân yêu cầu không chứa token MCP, endpoint id hay khóa API. Chưa phải dịch vụ thật |
 | 5 | AI thật trả lời | — | **CHƯA CHẠY.** Cần dịch vụ AI thật và khóa API của chính bạn; môi trường kiểm thử không có và tôi không xin khóa. Script ghi mục này là *NOT TESTED*, không đếm là đạt hay hỏng |
-| 6 | AI gọi MCP Tools | `ChatServiceTest.toolCallsGoThroughTheRealEngineAndRunOnTheGameThread`, `toolResultsAreHandedBackWithTheCallId`, `groupsDisabledOnTheServerAreNeverOfferedAndNeverRunEvenIfTheModelAsks` | **ĐẠT** (T06, 7/7) với AI giả lập: lời gọi `set_time` được plugin chạy thật rồi gửi kết quả về nhà cung cấp ở yêu cầu thứ hai, cùng call id; `audit.log` ghi `tool.call` với `origin` là `chat:<tên>`, nhóm `world`, trạng thái ok; `set_block`; một câu hỏi cần hai vòng công cụ sinh ba yêu cầu (list_players, server_info, trả lời); cổng MCP ngoài vẫn trả lời (HTTP 200) trong lúc AI Chat chạy |
-| 7 | Server thực thi | `aHighImpactToolRunsAtOnceWithoutAnyAdminApproval` (luồng thực thi trực tiếp, không Admin Approval) | **ĐẠT** (T07, 4/4): thời gian của **server thật** đổi đúng giá trị AI yêu cầu (đối chiếu `time query daytime` của console); khối vàng thật xuất hiện ở tọa độ yêu cầu (đối chiếu `execute if block`: trước **không**, sau **có**). Thực thi trực tiếp, không cần admin duyệt |
+| 6 | AI gọi MCP Tools | `ChatServiceTest.toolCallsGoThroughTheRealEngineAndRunOnTheGameThread`, `toolResultsAreHandedBackWithTheCallId`, `groupsDisabledOnTheServerAreNeverOfferedAndNeverRunEvenIfTheModelAsks` | **ĐẠT** (T06, 12/12) với AI giả lập: lời gọi `set_time` được plugin chạy thật rồi gửi kết quả về nhà cung cấp ở yêu cầu thứ hai, cùng call id; `audit.log` ghi `tool.call` với `origin` là `chat:<tên>`, nhóm `world`, trạng thái ok; `set_block`; một câu hỏi cần hai vòng công cụ sinh ba yêu cầu (list_players, server_info, trả lời); cổng MCP ngoài vẫn trả lời (HTTP 200) trong lúc AI Chat chạy; mọi công cụ AI được phép dùng đều đã được gọi qua `@ai` (kể cả `get_highest_block`, `scan_area`, `get_player_info` của người chơi online và `list_plugins` ở nhóm `admin`), mỗi lời gọi ở giai đoạn A (25 lời gọi) có đúng một dòng `tool.call` |
+| 7 | Server thực thi | `aHighImpactToolRunsAtOnceWithoutAnyAdminApproval` (luồng thực thi trực tiếp, không Admin Approval) | **ĐẠT** (T07, 26/26): thời gian của **server thật** đổi đúng giá trị AI yêu cầu (đối chiếu `time query daytime` của console); khối vàng thật xuất hiện ở tọa độ yêu cầu (đối chiếu `execute if block`: trước **không**, sau **có**). Thực thi trực tiếp, không cần admin duyệt. Cùng cách đối chiếu cho `set_weather`, `set_gamemode`, `give_item`, `teleport_player`, `fill_blocks`, `broadcast_message`, `send_message`, `kick_player` (mục 2.4): hiệu quả đọc ngược từ console, `list_worlds` hoặc client của người chơi khác |
 | 8 | Kết quả quay lại chat | `ChatUnitTests` (định dạng, bỏ Markdown, che bí mật, ngắt dòng dài) | **ĐẠT** (T08, 5/5): kết quả công cụ quay lại chat người chơi (`Tool result received: OK ...`) kèm dòng `Tools used: ...`; `get_block` trả `minecraft:gold_block` thật; `list_players` trả đúng tên người đang online (đối chiếu ở phía nhà cung cấp, nơi thấy nội dung đầy đủ) |
 | 9 | Hội thoại nhiều lượt | `historyIsPrivatePerPlayerAndClearingOnlyAffectsTheCaller`, `historyIsBoundedAndExpiresWhenIdle` | **ĐẠT** (T09, 11/11) với AI giả lập: câu sau được trả lời từ câu trước và nhà cung cấp nhận cả lượt trước làm lịch sử; hội thoại riêng từng người; `max-turns` 4 làm lượt cũ bị quên; `/umcp chat clear` xóa hội thoại của người gõ; người chơi rời server thì lịch sử bị bỏ (`clear-on-quit`). Chưa thử với mô hình thật |
 | 10 | Đổi provider | `statusAndProbeReportTheRealConfiguration` | **ĐẠT** (T10, 25/25): `/umcp chat provider <id>` cho cả bốn dạng yêu cầu (OpenAI-compatible, OpenAI Responses, Anthropic, Gemini): `config.yml` được ghi lại, câu hỏi kế tiếp đi đúng đường dẫn và dạng yêu cầu mới, công cụ vẫn làm đổi server thật, `/umcp chat status` gọi danh sách model và báo `Connection OK`; nhà cung cấp đã chọn còn nguyên sau `umcp restart` và sau khi khởi động lại cả server; id lạ bị từ chối. Việc `config.yml` có giữ chú thích: chưa kiểm tra |
@@ -267,7 +293,7 @@ Giới hạn của kết quả này: các lỗi do chính người viết bộ t
 đó**, không chứng minh không còn lỗi nào khác. Mọi test vẫn chạy với luồng chính giả, không phải Paper thật. Các script tạo
 mutant là công cụ cục bộ trong môi trường viết mã và chưa nằm trong kho.
 
-## 6. Script kiểm thử Paper thật (đã chạy trên Paper 1.21.11: gateway 113/113, AI Chat 143/143)
+## 6. Script kiểm thử Paper thật (đã chạy trên Paper 1.21.11: gateway 113/113, AI Chat 171/171)
 
 `scripts/e2e/e2e_paper_server.py` tải một server Paper, nạp JAR, rồi chạy các bước dưới đây qua HTTP thật và console
 thật của server. Mỗi lệnh dành cho client lỗi dùng một địa chỉ `X-Forwarded-For` giả riêng (cấu hình mẫu tin cậy địa chỉ
@@ -302,7 +328,7 @@ Cách đọc kết quả mà không cần tải artifact (nhiều môi trường
 các kiểm tra hỏng, phần cuối `latest.log`, `audit.log` và khóa cấu hình hiệu lực (đã che token/endpoint), đồng thời ghi bảng
 S01-S16 vào trang tóm tắt của lần chạy.
 
-### 6.1. Script AI Chat (đã chạy hai lần trên Paper 1.21.11; lần hai 143/143)
+### 6.1. Script AI Chat (đã chạy năm lần trên Paper 1.21.11; lần năm 171/171)
 
 Ba file: `scripts/e2e/e2e_paper_ai_chat.py` (điều phối), `scripts/e2e/mock_ai_server.py` (AI giả lập, bốn dạng yêu cầu) và
 `scripts/e2e/chat_bot.mjs` (điều khiển client Minecraft thật bằng mineflayer). Job `paper-chat-test` trong
@@ -313,13 +339,15 @@ Ba file: `scripts/e2e/e2e_paper_ai_chat.py` (điều phối), `scripts/e2e/mock_
 Cách làm: script tạo một server Paper mới, nạp JAR vừa build, ghi `config.yml` (ngôn ngữ `en`, nhóm `chat`/`player`/`world`
 bật, sáu nhà cung cấp: bốn dạng yêu cầu trỏ tới máy chủ giả, một nhà cung cấp dùng khóa sai, một nhà cung cấp trỏ tới cổng
 không có ai lắng nghe), rồi cho các client mineflayer vào server. Mỗi bước vừa điều khiển người chơi vừa **đối chiếu ba phía**: server (console,
-`audit.log`, `config.yml`, thế giới), nhà cung cấp (mọi yêu cầu nó nhận được) và những gì người chơi nhìn thấy.
+`audit.log`, `config.yml`, thế giới), nhà cung cấp (mọi yêu cầu nó nhận được) và những gì người chơi nhìn thấy. AI giả lập có từ khóa `calltool <tên công cụ> <json>`
+để gọi đúng một công cụ với đúng tham số, và `chat_bot.mjs` có lệnh `state` cho biết client của một người chơi thấy gì (vị
+trí, chế độ chơi, mức mưa/sấm, đồ trong kho).
 
 | Giai đoạn | Nội dung |
 |---|---|
-| A | T01-T04, T06-T12: vào server, `@ai`, nhà cung cấp, công cụ, hội thoại, đổi nhà cung cấp, quyền, tải đồng thời và các lỗi nhà cung cấp |
+| A | T01-T04, T06-T12: vào server, `@ai`, nhà cung cấp, công cụ, hội thoại, đổi nhà cung cấp, quyền, tải đồng thời và các lỗi nhà cung cấp; sau T12 là phần mở rộng của T06/T07 cho các công cụ còn lại (`t06b_more_tools`) |
 | B | Đổi nhà cung cấp bằng lệnh rồi `umcp restart` (lựa chọn còn nguyên); `chat.allowed-groups: [read]`; nhà cung cấp trả quá chậm |
-| C | Khởi động lại cả server; bật nhóm `console` ở cả hai chỗ mà AI vẫn không có `run_command`; người chơi thường được cấp `umcp.chat.use` |
+| C | Khởi động lại cả server; bật nhóm `admin` và `console` ở cả hai chỗ: AI gọi được `list_plugins` nhưng vẫn không có `run_command`; người chơi thường được cấp `umcp.chat.use` |
 
 **Cách script đã được kiểm chứng trước khi chạy trên Paper:** máy chủ giả đã chạy với **chính các lớp bộ chuyển đổi của plugin**
 trên cả bốn dạng yêu cầu (36/36, cục bộ); `config.yml` mà script sinh ra được đọc bằng bộ đọc cấu hình thật của plugin
@@ -327,6 +355,9 @@ trên cả bốn dạng yêu cầu (36/36, cục bộ); `config.yml` mà script 
 mineflayer giả (13/13). Lần chạy thật đầu tiên (mục 2.4) vẫn lộ ra hai sai sót **của script** (một kỳ vọng sai về lúc AI chat tắt và
 một bộ quét log quá nhạy), đã sửa cho khớp với thiết kế ghi trong mã; kiểm tra mới về lúc AI chat tắt vẫn đòi không có yêu cầu nào
 tới nhà cung cấp và không có dòng `[AI]` nào.
+
+Phần mở rộng ngày 23-12 cũng vậy: lần chạy thật đầu lộ ra một giả định sai về mineflayer (cờ `isRaining` ra ngược) và một
+lỗi nhỏ **thật** của plugin (`delivered_to` của `broadcast_message` đếm cả console); cả hai đã sửa và chạy lại.
 
 **Mục 5 (AI thật):** script không gọi dịch vụ thật và ghi mục này là *NOT TESTED*. Nếu bạn muốn CI chạy nó, bạn tự thêm khóa API
 làm *secret* của kho GitHub (tôi không bao giờ nhìn thấy khóa) rồi tôi viết thêm một bước chạy tùy chọn dùng secret đó; hiện chưa có.
@@ -369,10 +400,10 @@ câu dựa trên câu trước. 10. `/umcp chat provider <id>` đổi nhà cung 
 ## 8. Điểm mù đã biết
 
 - Mã Paper **biên dịch được** với `paper-api` thật và **đã chạy trên Paper 1.21.11** cho các đường mã mà S01-S16 và T01-T12
-  đi qua (mục 2.3, 2.4): gồm bộ lắng nghe chat, quyền Bukkit của người chơi, lệnh `/umcp` do người chơi gõ, `set_time`,
-  `set_block`. Những chỗ gọi Bukkit/Paper chưa ai chạm tới: `set_weather`, `fill_blocks`, nhóm `player` (`teleport_player`,
-  `kick_player`, `set_gamemode`, `give_item`), nhóm `chat` (`broadcast_message`, `send_message`), `list_plugins`, hoàn thành
-  lệnh bằng Tab. `paper-api` là bản SNAPSHOT nên kết quả biên dịch có thể đổi theo thời gian.
+  đi qua (mục 2.3, 2.4): gồm bộ lắng nghe chat, quyền Bukkit của người chơi, lệnh `/umcp` do người chơi gõ và 18 trong 19
+  công cụ Minecraft. Những chỗ gọi Bukkit/Paper chưa ai chạm tới: thi hành thật của `run_command`, hoàn thành lệnh bằng
+  Tab, và các tham số hiếm của công cụ (thế giới khác, `safe=false`, kho đồ đầy, chế độ spectator). `paper-api` là bản
+  SNAPSHOT nên kết quả biên dịch có thể đổi theo thời gian.
 - Maven/Surefire đã chạy trên CI và nhặt đúng các lớp test (194 + 122), nhưng chỉ trên Linux với Temurin 21; Windows và các
   JDK khác chưa thử.
 - Bộ lắng nghe chat đã chạy trên Paper thật (người chơi khác và console không thấy dòng `@ai`), nhưng chỉ khi plugin này là plugin
