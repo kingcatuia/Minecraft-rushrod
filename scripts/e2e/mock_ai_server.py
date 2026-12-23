@@ -20,6 +20,8 @@ parsed answer -> tool call -> real server -> result back to the provider -> text
 
 The brain (words are matched in the player's latest message, case-insensitively):
 
+    calltool <name> [<json>]   ask for any tool with exactly these arguments (the player's own spelling is kept),
+                               e.g.  calltool give_item {"player":"Bob","item":"bread","amount":3}
     settime <value>            ask for set_time {"time": value}
     weather clear|rain|thunder ask for set_weather
     setblock X Y Z <block>     ask for set_block
@@ -252,6 +254,9 @@ def think(conv: Conv, leak: list[str]) -> Decision:
     if m:
         secs = min(float(m.group(1)), MAX_DELAY)
         return Decision(text=f"Slow answer after {int(secs)} s ({wire})", delay=secs, label="slow")
+    m = re.search(r"\bcalltool ([a-z_]+)(?:\s+(\{.*\}))?", prompt, re.I | re.S)
+    if m:
+        return Decision(calls=[(m.group(1), parse_args(m.group(2)))], label="tool_call")
     m = re.search(r"\bsettime (\S+)", low)
     if m:
         return Decision(calls=[("set_time", {"time": m.group(1)})], label="tool_call")

@@ -9,10 +9,13 @@
  *   in :  {"cmd":"join","name":"Alice","host":"127.0.0.1","port":25565,"version":"1.21.11"}
  *         {"cmd":"chat","name":"Alice","text":"@ai hello"}          (a text starting with "/" is sent as a command)
  *         {"cmd":"quit","name":"Alice"}
+ *         {"cmd":"state","name":"Alice","id":"any-string"}          (asks what the CLIENT of that bot sees)
  *         {"cmd":"exit"}
  *   out:  {"ev":"hello","mineflayer":"4.37.1","node":"v22..."}
- *         {"ev":"login"|"spawn"|"kicked"|"end"|"error"|"sent"|"msg"|"fatal", ...}
+ *         {"ev":"login"|"spawn"|"kicked"|"end"|"error"|"sent"|"msg"|"state"|"fatal", ...}
  *         msg: {"ev":"msg","bot":"Alice","text":"[AI] pong","pos":"system"|"chat"|"game_info"}
+ *         state: {"ev":"state","bot":"Alice","id":"...","pos":{x,y,z},"gameMode":"creative","raining":false,
+ *                 "rainLevel":0,"thunderLevel":0,"health":20,"food":20,"items":[{"name":"bread","count":3}]}
  *
  * Environment: MINEFLAYER_DIR = the folder of the installed `mineflayer` package (…/node_modules/mineflayer),
  *              BOT_DEBUG=1 also reports raw chat packets (names only plus a short, truncated body).
@@ -61,7 +64,11 @@ function join({ name, host, port, version }) {
   // messagestr: the plain text of every chat line (position "chat" = a player's message, "system" = a message the
   // server or a plugin sent to this player, "game_info" = the action bar).
   bot.on("messagestr", (text, position) => emit({ bot: name, ev: "msg", text, pos: position }));
-  bot.on("kicked", (reason) => emit({ bot: name, ev: "kicked", reason: String(reason).slice(0, 500) }));
+  // The reason is a chat component: a JSON string in older protocols, an object in newer ones.
+  bot.on("kicked", (reason) => emit({
+    bot: name, ev: "kicked",
+    reason: (typeof reason === "string" ? reason : JSON.stringify(reason)).slice(0, 500),
+  }));
   bot.on("error", (err) => emit({ bot: name, ev: "error", error: String(err && err.message ? err.message : err) }));
   bot.on("end", (reason) => {
     bots.delete(name);
@@ -99,6 +106,26 @@ function handle(cmd) {
       const bot = bots.get(cmd.name);
       if (bot) bot.quit();
       else emit({ bot: cmd.name, ev: "error", error: "quit: no such bot" });
+      break;
+    }
+    case "state": {
+      const bot = bots.get(cmd.name);
+      if (!bot) {
+        emit({ bot: cmd.name, ev: "error", error: "state: no such bot" });
+        break;
+      }
+      const p = bot.entity && bot.entity.position;
+      let items = [];
+      try {
+        items = bot.inventory ? bot.inventory.items().map((i) => ({ name: i.name, count: i.count })) : [];
+      } catch { /* the inventory is not ready yet */ }
+      emit({
+        bot: cmd.name, ev: "state", id: cmd.id === undefined ? null : cmd.id,
+        pos: p ? { x: p.x, y: p.y, z: p.z } : null,
+        gameMode: bot.game ? bot.game.gameMode : null,
+        raining: bot.isRaining, rainLevel: bot.rainState, thunderLevel: bot.thunderState,
+        health: bot.health, food: bot.food, items,
+      });
       break;
     }
     case "exit":

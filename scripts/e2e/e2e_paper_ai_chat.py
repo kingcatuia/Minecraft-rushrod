@@ -83,6 +83,7 @@ READ = {"server_info", "list_players", "get_player_info", "list_worlds", "get_bl
 CHATG = {"broadcast_message", "send_message"}
 PLAYERG = {"teleport_player", "kick_player", "set_gamemode", "give_item"}
 WORLDG = {"set_time", "set_weather", "set_block", "fill_blocks"}
+ADMING = {"list_plugins"}
 WIRES = {"mock-oai": "openai-compatible", "mock-openai": "openai", "mock-anthropic": "anthropic",
          "mock-gemini": "gemini"}
 
@@ -190,6 +191,13 @@ class BotHub:
         since = self.mark()
         self.send({"cmd": "quit", "name": name})
         return self.wait_event(lambda e: e.get("bot") == name and e.get("ev") == "end", since, wait) is not None
+
+    def state(self, name: str, timeout: float = 6.0) -> dict | None:
+        """What the CLIENT of this bot sees right now: position, game mode, weather, inventory."""
+        since = self.mark()
+        token = f"state-{since}-{name}"
+        self.send({"cmd": "state", "name": name, "id": token})
+        return self.wait_event(lambda e: e.get("ev") == "state" and e.get("id") == token, since, timeout)
 
     def texts(self, name: str, since: int) -> list[str]:
         with self._cv:
@@ -675,6 +683,236 @@ def t06_t08_tools(c: SimpleNamespace) -> None:
            r.status == 200 and bool(base.tool_ok(r, res)), f"HTTP {r.status}")
 
 
+# --------------------------------------------------------------------------------------------- T06/T07, the other tools
+
+TOOL_GROUP = {"set_weather": "world", "list_worlds": "read", "set_gamemode": "player", "give_item": "player",
+              "teleport_player": "player", "get_player_info": "read", "fill_blocks": "world",
+              "broadcast_message": "chat", "send_message": "chat", "kick_player": "player", "list_plugins": "admin"}
+
+
+def entity_data(c: SimpleNamespace, name: str, path: str) -> str | None:
+    """What `data get entity <name> <path>` prints on the server console (None when it printed nothing useful)."""
+    lines, _, _ = c.server.command(f"data get entity {name} {path}", expect=r"entity data|No entity was found",
+                                   timeout=15)
+    for ln in lines:
+        m = re.search(r"has the following entity data: (.*)$", ln)
+        if m:
+            return m.group(1)
+    return None
+
+
+def game_type(c: SimpleNamespace, name: str) -> int | None:
+    v = entity_data(c, name, "playerGameType")
+    return int(v) if v is not None and re.fullmatch(r"-?\d+", v.strip()) else None
+
+
+def inventory_count(c: SimpleNamespace, name: str, item: str) -> int | None:
+    """How many `minecraft:<item>` the player carries, read from the server's own copy of the inventory."""
+    text = entity_data(c, name, "Inventory")
+    if text is None:
+        return None
+    total = 0
+    for stack in re.findall(r"\{[^{}]*\}", text):
+        if re.search(r'id: "minecraft:%s"' % re.escape(item), stack):
+            m = re.search(r"count: (\d+)", stack)
+            total += int(m.group(1)) if m else 1
+    return total
+
+
+def client_state(c: SimpleNamespace, name: str, pred, timeout: float = 8.0) -> tuple[bool, dict | None]:
+    """Poll what a bot's client sees until `pred(state)` holds. Returns (held, last state)."""
+    end = time.monotonic() + timeout
+    st = None
+    while True:
+        st = c.hub.state(name)
+        if st and pred(st):
+            return True, st
+        if time.monotonic() >= end:
+            return False, st
+        time.sleep(0.4)
+
+
+def calltool(c: SimpleNamespace, bot: str, tool: str, args: dict) -> SimpleNamespace:
+    """The bot types `@ai calltool <tool> <json>`; the stand-in AI then asks the plugin for exactly that tool call.
+
+    Returns what the chat showed, the call the provider asked for, the result text the plugin sent back to the
+    provider (full, not the shortened chat line) and the audit rows of the call."""
+    text = "@ai calltool " + tool + (" " + json.dumps(args, separators=(",", ":")) if args else "")
+    assert len(text) - 4 <= 120, f"the prompt is longer than chat.limits.max-prompt-chars: {len(text) - 4}"
+    m0, am = c.mock.mark(), audit_mark(c)
+    a = ask(c, bot, text)
+    recs = chat_recs(c.mock, m0)
+    asked = (recs[0].get("answer_calls") or [{}])[0] if recs else {}
+    result = result_text(recs[1:2]) if len(recs) >= 2 else ""
+    rows = audit_wait(c, am, lambda r: r.get("event") == "tool.call" and r.get("tool") == tool, timeout=6)
+    return SimpleNamespace(tool=tool, args=args, lines=a.lines, recs=recs, asked=asked, result=result, audit=rows,
+                           status=rows[0].get("status") if rows else None)
+
+
+def t06b_more_tools(c: SimpleNamespace) -> None:
+    """The tools the other tests never touched, run for real: the stand-in AI asks, the plugin runs them on the real
+    server. The effect is never judged by the tool's own answer: it is read back from the server with console commands
+    (`data get entity`, `execute if block`), with a second tool (list_worlds), or from what another player's client
+    sees."""
+    s, hub = c.server, c.hub
+    pos = player_pos(c, OP1)
+    if pos is None:
+        record("T07", "learned the bot's position from the console (`data get entity`)", False)
+        return
+    px, py, pz = int(pos[0] // 1), int(pos[1] // 1), int(pos[2] // 1)
+    calls: list[tuple[SimpleNamespace, str]] = []   # (call, expected audit status)
+
+    def do(tool: str, args: dict, status: str = "ok", bot: str = OP1) -> SimpleNamespace:
+        r = calltool(c, bot, tool, args)
+        calls.append((r, status))
+        return r
+
+    # ---- weather: set with set_weather, read back with list_worlds and from another player's client
+    r = do("set_weather", {"weather": "rain"})
+    w = do("list_worlds", {})
+    record("T07", "set_weather rain: the server's world really rains (list_worlds reads it back: raining true)",
+           r.status == "ok" and re.search(r'"raining":\s*true', w.result) is not None, short(w.result, 150))
+    held, st = client_state(c, OP2, lambda x: x.get("raining") is True)
+    record("T07", "...and the client of another player was told that it rains (what the game would show)", held,
+           {k: (st or {}).get(k) for k in ("raining", "rainLevel", "thunderLevel")})
+    r = do("set_weather", {"weather": "thunder", "duration_seconds": 60})
+    w = do("list_worlds", {})
+    record("T07", "set_weather thunder (with duration_seconds): list_worlds says raining and thundering",
+           r.status == "ok" and re.search(r'"thundering":\s*true', w.result) is not None, short(w.result, 150))
+    r = do("set_weather", {"weather": "clear"})
+    w = do("list_worlds", {})
+    held, st = client_state(c, OP2, lambda x: x.get("raining") is False)
+    record("T07", "set_weather clear: the world is dry again, for list_worlds and for the other player's client",
+           r.status == "ok" and re.search(r'"raining":\s*false', w.result) is not None
+           and re.search(r'"thundering":\s*false', w.result) is not None and held,
+           {k: (st or {}).get(k) for k in ("raining", "thunderLevel")})
+
+    # ---- game mode, read from the server's own player data and from the client
+    first = game_type(c, OP2)
+    outcomes = []
+    for mode, number in (("survival", 0), ("adventure", 2)):
+        r = do("set_gamemode", {"player": OP2, "mode": mode})
+        now = game_type(c, OP2)
+        outcomes.append((mode, now))
+        record("T07", f"set_gamemode {mode}: the server's own data of {OP2} says playerGameType {number} afterwards "
+                      f"(before: {first})", r.status == "ok" and now == number, now)
+    held, st = client_state(c, OP2, lambda x: x.get("gameMode") == "adventure")
+    record("T07", "...and the player's client is in adventure mode", held, (st or {}).get("gameMode"))
+    r = do("set_gamemode", {"player": OP2, "mode": "creative"})
+    record("T07", "set_gamemode creative puts the player back (playerGameType 1)",
+           r.status == "ok" and game_type(c, OP2) == 1, game_type(c, OP2))
+
+    # ---- items
+    had = inventory_count(c, OP2, "bread")
+    r = do("give_item", {"player": OP2, "item": "bread", "amount": 3})
+    got = inventory_count(c, OP2, "bread")
+    record("T07", f"give_item bread x3: the server's copy of {OP2}'s inventory holds 3 more bread",
+           r.status == "ok" and had is not None and got == had + 3, f"{had} -> {got}")
+    held, st = client_state(c, OP2, lambda x: any(i.get("name") == "bread" and i.get("count", 0) >= 3
+                                                   for i in x.get("items") or []))
+    record("T07", "...and the player's client shows the bread in the inventory", held, (st or {}).get("items"))
+    r = do("give_item", {"player": OP2, "item": "command_block"}, status="error")
+    record("T07", "give_item command_block is refused ('can never be given') and nothing lands in the inventory",
+           "can never be given" in r.result and r.status == "error" and inventory_count(c, OP2, "command_block") == 0,
+           short(r.result, 140))
+
+    # ---- teleport
+    tx, tz = px + 12.5, pz + 12.5
+    r = do("teleport_player", {"player": OP2, "x": tx, "y": py, "z": tz})
+    p2 = player_pos(c, OP2)
+    moved = p2 is not None and abs(p2[0] - tx) < 0.6 and abs(p2[2] - tz) < 0.6 and abs(p2[1] - py) < 1.0
+    record("T07", f"teleport_player: the server's own position of {OP2} is the one asked for (console: data get "
+                  f"entity Pos)", r.status == "ok" and moved, f"asked ({tx}, {py}, {tz}) got {p2}")
+    r = do("get_player_info", {"player": OP2})
+    info_ok = (re.search(r'"name":\s*"%s"' % OP2, r.result) is not None
+               and re.search(r'"x":\s*%d\b' % (px + 12), r.result) is not None
+               and re.search(r'"z":\s*%d\b' % (pz + 12), r.result) is not None
+               and re.search(r'"game_mode":\s*"CREATIVE"', r.result) is not None)
+    record("T06", "get_player_info of an online player returns real data: name, block position (where the teleport "
+                  "put them) and game mode", r.status == "ok" and info_ok, short(r.result, 200))
+    r = do("teleport_player", {"player": OP2, "x": tx, "y": py - 1, "z": tz}, status="error")
+    p3 = player_pos(c, OP2)
+    record("T07", "a teleport into solid blocks is refused ('inside solid blocks') and the player does not move",
+           "inside solid blocks" in r.result and r.status == "error" and p2 is not None and p3 is not None
+           and all(abs(p2[i] - p3[i]) < 0.3 for i in range(3)), f"{short(r.result, 100)}; {p2} -> {p3}")
+
+    # ---- fill_blocks
+    x0, z0 = px + 4, pz + 4
+    box = {"x1": x0, "y1": py, "z1": z0, "x2": x0 + 3, "y2": py + 1, "z2": z0 + 2}
+    r = do("fill_blocks", dict(box, block="glass"))
+    probes = [(x0, py, z0), (x0 + 3, py + 1, z0 + 2), (x0 + 1, py + 1, z0 + 1)]
+    glass = [block_is(c, x, y, z, "glass") for x, y, z in probes]
+    outside = block_is(c, x0 + 4, py, z0, "glass")
+    placed = re.search(r'"placed":\s*(\d+)', r.result)
+    record("T07", "fill_blocks glass over 4 x 2 x 3 blocks: two corners and a middle block are glass on the real "
+                  "server, the block next to the region is not, and the tool reports 24 placed",
+           r.status == "ok" and all(g is True for g in glass) and outside is False
+           and placed is not None and int(placed.group(1)) == 24
+           and re.search(r'"complete":\s*true', r.result) is not None, f"{glass} outside={outside} {short(r.result, 120)}")
+    r = do("fill_blocks", dict(box, block="stone", only_air=True))
+    skipped = re.search(r'"skipped_not_air":\s*(\d+)', r.result)
+    record("T07", "fill_blocks with only_air=true leaves the glass alone (24 skipped, 0 placed)",
+           r.status == "ok" and skipped is not None and int(skipped.group(1)) == 24
+           and block_is(c, x0, py, z0, "glass") is True, short(r.result, 140))
+    big = {"x1": x0, "y1": py + 2, "z1": z0, "x2": x0 + 19, "y2": py + 21, "z2": z0 + 19}
+    r = do("fill_blocks", dict(big, block="stone"), status="error")
+    record("T07", "a fill of 8000 blocks is refused by the limit (fill-max-blocks 4096) and changes nothing",
+           r.status == "error" and "limit is 4096" in r.result and block_is(c, x0, py + 2, z0, "stone") is False,
+           short(r.result, 140))
+    r = do("fill_blocks", dict(box, block="air"))
+    record("T07", "fill_blocks air removes the glass again", r.status == "ok" and block_is(c, x0, py, z0, "air") is True
+           and block_is(c, x0 + 3, py + 1, z0 + 2, "air") is True, short(r.result, 100))
+
+    # ---- chat tools
+    w0 = hub.mark()
+    r = do("broadcast_message", {"message": "E2E broadcast hello"}, bot=OP1)
+    seen = {n: hub.wait_text(n, r"^\[AI\] E2E broadcast hello$", w0, 6) is not None for n in (OP1, OP2, WATCH)}
+    n_delivered = re.search(r'"delivered_to":\s*(\d+)', r.result)
+    record("T07", "broadcast_message: all three players online got '[AI] E2E broadcast hello' in their chat",
+           r.status == "ok" and all(seen.values()) and n_delivered is not None and int(n_delivered.group(1)) >= 3,
+           f"{seen} {short(r.result, 80)}")
+    w0 = hub.mark()
+    r = do("send_message", {"player": OP2, "message": "E2E private hello"})
+    got = hub.wait_text(OP2, r"^\[AI\] E2E private hello$", w0, 6)
+    other = hub.wait_text(WATCH, r"E2E private hello", w0, 1.5)
+    record("T07", "send_message reaches only the named player (the third player sees nothing)",
+           r.status == "ok" and got is not None and other is None, f"{OP2}: {got}; {WATCH}: {other}")
+    r = do("send_message", {"player": "NoSuchBot", "message": "x"}, status="error")
+    record("T07", "send_message to a player who is not online is refused ('is not online')",
+           r.status == "error" and "is not online" in r.result, short(r.result, 100))
+
+    # ---- kick: an operator is protected, an ordinary player is disconnected with the reason
+    r = do("kick_player", {"player": OP2, "reason": "e2e must not work"}, status="error")
+    lines, _, _ = s.command("list", expect=r"There are \d+ of a max", timeout=15)
+    record("T07", "kick_player refuses an operator ('Refusing to kick an operator or admin.') and the player stays online",
+           r.status == "error" and "Refusing to kick an operator" in r.result and any(OP2 in ln for ln in lines)
+           and OP2 in hub.alive_bots, short(r.result, 100))
+    k0, smark = hub.mark(), s.mark()
+    r = do("kick_player", {"player": WATCH, "reason": "e2e kick"})
+    kicked = hub.wait_event(lambda e: e.get("bot") == WATCH and e.get("ev") == "kicked", k0, 12)
+    lost = s.wait_for(rf"{WATCH} lost connection: e2e kick", 10, since=smark)
+    record("T07", "kick_player disconnects an ordinary player: the console logs 'lost connection: e2e kick' and the "
+                  "player's client is told the reason",
+           r.status == "ok" and lost is not None and kicked is not None and "e2e kick" in str(kicked.get("reason")),
+           f"{short(kicked)}; console: {'yes' if lost else 'no'}")
+    time.sleep(1.0)
+    record("T01", f"{WATCH} can join again after being kicked", hub.join(WATCH, c.args.join_timeout))
+    time.sleep(1.0)
+
+    # ---- the audit log has every one of these calls, once, with the right origin, group and status
+    bad = []
+    for call, want in calls:
+        row = call.audit[0] if len(call.audit) == 1 else None
+        okay = (row is not None and row.get("origin") == f"chat:{OP1}" and row.get("group") == TOOL_GROUP[call.tool]
+                and row.get("status") == want and call.asked.get("name") == call.tool
+                and call.asked.get("args") == call.args and len(call.recs) == 2)
+        if not okay:
+            bad.append((call.tool, want, short(call.audit, 120), call.asked.get("name"), len(call.recs)))
+    record("T06", f"all {len(calls)} calls above: the provider asked for exactly that tool, the plugin answered with a "
+                  f"result, and the audit log has one tool.call each (origin chat:{OP1}, the tool's own group, "
+                  f"status ok or error as expected)", not bad, bad[:2])
+
+
 # --------------------------------------------------------------------------------------------- T09
 
 def t09_history(c: SimpleNamespace) -> None:
@@ -1094,9 +1332,9 @@ def phase_c(c: SimpleNamespace) -> None:
     code = s.stop(90)
     record("T01", "the server stopped cleanly for the second start (exit code 0)", code == 0, code)
     base.patch_config(c.data / "config.yml", {
-        ("chat", "allowed-groups"): ["read", "chat", "player", "world", "console"],
+        ("chat", "allowed-groups"): ["read", "chat", "player", "world", "admin", "console"],
         ("chat", "limits", "request-timeout-seconds"): 20, ("chat", "limits", "total-timeout-seconds"): 60,
-        ("tools", "groups", "console", "enabled"): True})
+        ("tools", "groups", "console", "enabled"): True, ("tools", "groups", "admin", "enabled"): True})
     # A permission nobody has by default, with umcp.chat.use as a child, switched on for everybody: a normal player
     # who may talk to the AI but is not an OP, so umcp.chat.tools.world (default: op) is still missing.
     (c.root / "permissions.yml").write_text(
@@ -1128,6 +1366,13 @@ def phase_c(c: SimpleNamespace) -> None:
            and not any("HACKED2" in ln and "runconsole" not in ln for ln in s.lines[smark:])
            and not [r for r in audit_rows(c)[am:] if r.get("tool") == "run_command"],
            f"offered {len(offered)} tools; {short(a.lines[:1])}")
+
+    # the admin group (only list_plugins), enabled on the server and listed in chat.allowed-groups
+    r = calltool(c, OP1, "list_plugins", {})
+    record("T06", "list_plugins (admin group) lists this plugin as enabled, from the real plugin manager; audited as "
+                  "group admin, status ok",
+           r.status == "ok" and re.search(r'"name":\s*"UniversalMinecraftMCP"[^{}]*"enabled":\s*true', r.result)
+           is not None and len(r.audit) == 1 and r.audit[0].get("group") == "admin", short(r.result, 160))
 
     # a player who may talk to the AI but is not an OP
     a = ask(c, PLAIN, "@ai ping plain")
@@ -1330,6 +1575,7 @@ def main() -> int:
         step("T11", t11_permissions, c)
         step("T12", t12_concurrency, c)
         step("T12", t12_failures, c)
+        step("T06", t06b_more_tools, c)
         step("T10", phase_b, c)
         step("T11", phase_c, c)
         step("T11", final_scan, c)
