@@ -368,8 +368,15 @@ public final class PaperTools {
                         throw new ToolException("The message is empty after removing formatting.");
                     }
                     return ToolResult.data(ctx.onGameThread(() -> {
-                        int recipients = server.broadcast(aiLine(text));
-                        return Json.obj("delivered_to", (long) recipients, "message", text);
+                        // Server#broadcast counts the console among its recipients (a real run reported 4 with 3
+                        // players online). The tool reports the players who get the line, picked the same way
+                        // Bukkit picks them: subscribed to the broadcast channel and holding its permission.
+                        long players = server.getPluginManager().getPermissionSubscriptions(
+                                        Server.BROADCAST_CHANNEL_USERS).stream()
+                                .filter(p -> p instanceof Player && p.hasPermission(Server.BROADCAST_CHANNEL_USERS))
+                                .count();
+                        server.broadcast(aiLine(text));
+                        return Json.obj("delivered_to", players, "message", text);
                     }));
                 })
                 .build();
