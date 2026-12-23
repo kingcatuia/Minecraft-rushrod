@@ -687,7 +687,17 @@ def t06_t08_tools(c: SimpleNamespace) -> None:
 
 TOOL_GROUP = {"set_weather": "world", "list_worlds": "read", "set_gamemode": "player", "give_item": "player",
               "teleport_player": "player", "get_player_info": "read", "fill_blocks": "world",
-              "broadcast_message": "chat", "send_message": "chat", "kick_player": "player", "list_plugins": "admin"}
+              "broadcast_message": "chat", "send_message": "chat", "kick_player": "player", "list_plugins": "admin",
+              "get_highest_block": "read", "scan_area": "read"}
+
+
+def jload(text: str | None) -> dict:
+    """A tool result as a dict ({} when it is not a JSON object)."""
+    try:
+        d = json.loads(text or "")
+    except ValueError:
+        return {}
+    return d if isinstance(d, dict) else {}
 
 
 def entity_data(c: SimpleNamespace, name: str, path: str) -> str | None:
@@ -750,8 +760,8 @@ def calltool(c: SimpleNamespace, bot: str, tool: str, args: dict) -> SimpleNames
 
 
 def t06b_more_tools(c: SimpleNamespace) -> None:
-    """The tools the other tests never touched, run for real: the stand-in AI asks, the plugin runs them on the real
-    server. The effect is never judged by the tool's own answer: it is read back from the server with console commands
+    """The tools the other tests never asked the AI for, run for real: the stand-in AI asks, the plugin runs them on the
+    real server. The effect is never judged by the tool's own answer: it is read back from the server with console commands
     (`data get entity`, `execute if block`), with a second tool (list_worlds), or from what another player's client
     sees."""
     s, hub = c.server, c.hub
@@ -767,6 +777,27 @@ def t06b_more_tools(c: SimpleNamespace) -> None:
         calls.append((r, status))
         return r
 
+    # ---- the two read tools that only the external gateway (S06) had run on a real server. The column is one that the
+    # other tests never build on (they build towards +x / +z); the console is the judge.
+    gx, gz = px - 3, pz - 3
+    r = do("get_highest_block", {"x": gx, "z": gz})
+    hb = jload(r.result)
+    ground = str(hb.get("type") or "")
+    record("T06", "get_highest_block (asked by the AI) finds the surface under the players' feet: highest_y is one "
+                  "below their Y, and the console agrees on the block type (`execute if block`) and on the air above",
+           r.status == "ok" and hb.get("highest_y") == py - 1 and ground.startswith("minecraft:")
+           and block_is(c, gx, py - 1, gz, ground.split(":", 1)[1]) is True and block_is(c, gx, py, gz, "air") is True,
+           short(r.result, 150))
+    r = do("scan_area", {"x": gx, "y": py - 1, "z": gz, "radius": 1})
+    sa = jload(r.result)
+    counts = sa.get("counts") or {}
+    record("T06", "scan_area (asked by the AI) around that column counts 27 real blocks: 9 air, 9 of the ground type, "
+                  "27 in all, none in unloaded chunks, and the surface height at the centre",
+           r.status == "ok" and sa.get("blocks_scanned") == 27 and sa.get("blocks_in_unloaded_chunks") == 0
+           and counts.get("minecraft:air") == 9 and counts.get(ground) == 9
+           and sum(v for v in counts.values() if isinstance(v, int)) == 27
+           and sa.get("highest_block_y_at_center") == py - 1, short(r.result, 220))
+
     # ---- weather: set with set_weather, read back with list_worlds and from another player's client.
     # The client is judged by its rain / thunder LEVEL (0..1, it fades by 0.01 per tick: this is what the game draws the
     # weather from). mineflayer's own `isRaining` flag is not used: in the first real run it stayed false while the
@@ -776,13 +807,13 @@ def t06b_more_tools(c: SimpleNamespace) -> None:
     record("T07", "set_weather rain: the server's world really rains (list_worlds reads it back: raining true)",
            r.status == "ok" and re.search(r'"raining":\s*true', w.result) is not None, short(w.result, 150))
     held, st = client_state(c, OP2, lambda x: (x.get("rainLevel") or 0) > 0.9)
-    record("T07", "...and the client of another player was told: its rain level rose to 1 (what the game draws the "
-                  "rain from)", held, {k: (st or {}).get(k) for k in ("rainLevel", "thunderLevel")})
+    record("T07", "...and the client of another player was told: its rain level rose above 0.9 (1 is full rain; the "
+                  "game draws the rain from this level)", held, {k: (st or {}).get(k) for k in ("rainLevel", "thunderLevel")})
     r = do("set_weather", {"weather": "thunder", "duration_seconds": 60})
     w = do("list_worlds", {})
     held, st = client_state(c, OP2, lambda x: (x.get("thunderLevel") or 0) > 0.9)
     record("T07", "set_weather thunder (with duration_seconds): list_worlds says raining and thundering, and the other "
-                  "player's client thunder level rose to 1",
+                  "player's client thunder level rose above 0.9 (1 is full)",
            r.status == "ok" and re.search(r'"raining":\s*true', w.result) is not None
            and re.search(r'"thundering":\s*true', w.result) is not None and held,
            {"world": short(w.result, 110), "client": {k: (st or {}).get(k) for k in ("rainLevel", "thunderLevel")}})
