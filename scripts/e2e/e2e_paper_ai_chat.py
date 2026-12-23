@@ -767,25 +767,33 @@ def t06b_more_tools(c: SimpleNamespace) -> None:
         calls.append((r, status))
         return r
 
-    # ---- weather: set with set_weather, read back with list_worlds and from another player's client
+    # ---- weather: set with set_weather, read back with list_worlds and from another player's client.
+    # The client is judged by its rain / thunder LEVEL (0..1, it fades by 0.01 per tick: this is what the game draws the
+    # weather from). mineflayer's own `isRaining` flag is not used: in the first real run it stayed false while the
+    # level was 1 and was true after the rain had stopped.
     r = do("set_weather", {"weather": "rain"})
     w = do("list_worlds", {})
     record("T07", "set_weather rain: the server's world really rains (list_worlds reads it back: raining true)",
            r.status == "ok" and re.search(r'"raining":\s*true', w.result) is not None, short(w.result, 150))
-    held, st = client_state(c, OP2, lambda x: x.get("raining") is True)
-    record("T07", "...and the client of another player was told that it rains (what the game would show)", held,
-           {k: (st or {}).get(k) for k in ("raining", "rainLevel", "thunderLevel")})
+    held, st = client_state(c, OP2, lambda x: (x.get("rainLevel") or 0) > 0.9)
+    record("T07", "...and the client of another player was told: its rain level rose to 1 (what the game draws the "
+                  "rain from)", held, {k: (st or {}).get(k) for k in ("rainLevel", "thunderLevel")})
     r = do("set_weather", {"weather": "thunder", "duration_seconds": 60})
     w = do("list_worlds", {})
-    record("T07", "set_weather thunder (with duration_seconds): list_worlds says raining and thundering",
-           r.status == "ok" and re.search(r'"thundering":\s*true', w.result) is not None, short(w.result, 150))
+    held, st = client_state(c, OP2, lambda x: (x.get("thunderLevel") or 0) > 0.9)
+    record("T07", "set_weather thunder (with duration_seconds): list_worlds says raining and thundering, and the other "
+                  "player's client thunder level rose to 1",
+           r.status == "ok" and re.search(r'"raining":\s*true', w.result) is not None
+           and re.search(r'"thundering":\s*true', w.result) is not None and held,
+           {"world": short(w.result, 110), "client": {k: (st or {}).get(k) for k in ("rainLevel", "thunderLevel")}})
     r = do("set_weather", {"weather": "clear"})
     w = do("list_worlds", {})
-    held, st = client_state(c, OP2, lambda x: x.get("raining") is False)
-    record("T07", "set_weather clear: the world is dry again, for list_worlds and for the other player's client",
+    held, st = client_state(c, OP2, lambda x: x.get("rainLevel") == 0 and x.get("thunderLevel") == 0, timeout=12)
+    record("T07", "set_weather clear: the world is dry again for list_worlds, and the other player's client rain and "
+                  "thunder levels fade back to 0",
            r.status == "ok" and re.search(r'"raining":\s*false', w.result) is not None
            and re.search(r'"thundering":\s*false', w.result) is not None and held,
-           {k: (st or {}).get(k) for k in ("raining", "thunderLevel")})
+           {k: (st or {}).get(k) for k in ("rainLevel", "thunderLevel")})
 
     # ---- game mode, read from the server's own player data and from the client
     first = game_type(c, OP2)
@@ -868,8 +876,9 @@ def t06b_more_tools(c: SimpleNamespace) -> None:
     r = do("broadcast_message", {"message": "E2E broadcast hello"}, bot=OP1)
     seen = {n: hub.wait_text(n, r"^\[AI\] E2E broadcast hello$", w0, 6) is not None for n in (OP1, OP2, WATCH)}
     n_delivered = re.search(r'"delivered_to":\s*(\d+)', r.result)
-    record("T07", "broadcast_message: all three players online got '[AI] E2E broadcast hello' in their chat",
-           r.status == "ok" and all(seen.values()) and n_delivered is not None and int(n_delivered.group(1)) >= 3,
+    record("T07", "broadcast_message: all three players online got '[AI] E2E broadcast hello' in their chat, and the "
+                  "tool reports delivered_to 3 (the players; the console is not counted)",
+           r.status == "ok" and all(seen.values()) and n_delivered is not None and int(n_delivered.group(1)) == 3,
            f"{seen} {short(r.result, 80)}")
     w0 = hub.mark()
     r = do("send_message", {"player": OP2, "message": "E2E private hello"})

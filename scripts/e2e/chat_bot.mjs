@@ -14,8 +14,10 @@
  *   out:  {"ev":"hello","mineflayer":"4.37.1","node":"v22..."}
  *         {"ev":"login"|"spawn"|"kicked"|"end"|"error"|"sent"|"msg"|"state"|"fatal", ...}
  *         msg: {"ev":"msg","bot":"Alice","text":"[AI] pong","pos":"system"|"chat"|"game_info"}
- *         state: {"ev":"state","bot":"Alice","id":"...","pos":{x,y,z},"gameMode":"creative","raining":false,
+ *         state: {"ev":"state","bot":"Alice","id":"...","pos":{x,y,z},"gameMode":"creative",
  *                 "rainLevel":0,"thunderLevel":0,"health":20,"food":20,"items":[{"name":"bread","count":3}]}
+ *                (rainLevel / thunderLevel are the 0..1 fade levels the game draws the weather from; mineflayer's
+ *                 `isRaining` flag is left out on purpose: it came out inverted against Paper 1.21.11.)
  *
  * Environment: MINEFLAYER_DIR = the folder of the installed `mineflayer` package (…/node_modules/mineflayer),
  *              BOT_DEBUG=1 also reports raw chat packets (names only plus a short, truncated body).
@@ -123,7 +125,7 @@ function handle(cmd) {
         bot: cmd.name, ev: "state", id: cmd.id === undefined ? null : cmd.id,
         pos: p ? { x: p.x, y: p.y, z: p.z } : null,
         gameMode: bot.game ? bot.game.gameMode : null,
-        raining: bot.isRaining, rainLevel: bot.rainState, thunderLevel: bot.thunderState,
+        rainLevel: bot.rainState, thunderLevel: bot.thunderState,
         health: bot.health, food: bot.food, items,
       });
       break;
