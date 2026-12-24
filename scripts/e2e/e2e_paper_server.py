@@ -1373,19 +1373,57 @@ def phase5(c: SimpleNamespace) -> None:
     If an admin turns it on, do tool calls still get served while nobody is online?"""
     s = c.server
     s.stop()
+    written = re.search(r"(?m)^pause-when-empty-seconds=(.*)$",
+                        (c.root / "server.properties").read_text(encoding="utf-8"))
+    info("pause-when-empty-seconds as Paper itself wrote it: " + (written.group(1) if written else "(not there)"))
     patch_server_properties(c.root, {"pause-when-empty-seconds": "10"})
     s.start()
     if s.wait_for(r"Done \(", c.args.start_timeout) is None:
         record("X01", "pause-when-empty: the server starts with pause-when-empty-seconds=10", False)
         return
-    paused = s.wait_for(r"(?i)paus", 40, 0)
-    info(f"pause-when-empty log line seen: {paused is not None}")
+    announced = s.wait_for(r"(?i)\bpausing\b", 40)
+    info("console line about pausing: " + (announced[1].string if announced else "(none within 40 s)"))
+
+    def console_time(command: str) -> int | None:
+        lines, _, _ = s.command(command, expect=r"The time is (\d+)", timeout=20)
+        found = re.search(r"The time is (\d+)", "\n".join(lines))
+        return int(found.group(1)) if found else None
+
+    def frozen() -> tuple[bool, str]:
+        """A running server adds about 100 game ticks in 5 seconds; a paused one adds none."""
+        first = console_time("time query gametime")
+        time.sleep(5)
+        second = console_time("time query gametime")
+        still = first is not None and second is not None and second - first < 20
+        return still, f"gametime {first} -> {second} in 5 s"
+
+    still, detail = frozen()
+    record("X01", "with pause-when-empty-seconds=10 and nobody online the server really is paused", still, detail)
     m = wait_mcp(c.creds.url, c.creds.token, "while-paused", 30)
-    t0 = time.monotonic()
-    r, res, _ = m.tool("server_info", timeout=30)
-    dt = time.monotonic() - t0
-    record("X01", "pause-when-empty-seconds=10: tool calls are still served while nobody is online",
-           tool_ok(r, res), f"paused line seen={paused is not None}; {dt:.2f}s; status {r.status}; {tool_text(res)[:80]}")
+
+    def served(what: str, name: str, args: dict, good) -> None:
+        t0 = time.monotonic()
+        r, res, _ = m.tool(name, args, timeout=30)
+        record("X01", what, tool_ok(r, res) and good(tool_data(res)),
+               f"{time.monotonic() - t0:.2f}s; {tool_text(res)[:110]}")
+
+    sx, sz, miny = c.spawn
+    served("while paused, server_info is answered", "server_info", {}, bool)
+    served("while paused, get_block reads the world", "get_block", {"x": sx, "y": miny, "z": sz},
+           lambda d: d.get("type") == "minecraft:bedrock")
+    r, res, _ = m.tool("set_time", {"time": "13000"}, timeout=30)
+    asked = re.search(r"Approval id: ([A-Z0-9]{6})", tool_text(res))
+    if asked:
+        s.command(f"umcp confirm {asked.group(1)}", timeout=20)
+        served("while paused, an approved set_time is executed", "set_time",
+               {"time": "13000", "confirmation_id": asked.group(1)}, lambda d: d.get("time") == 13000)
+        daytime = console_time("time query daytime")
+        record("X01", "while paused, the server's own clock shows the time that was set",
+               daytime is not None and 13000 <= daytime < 13100, str(daytime))
+    else:
+        record("X01", "while paused, a write tool asks for approval", False, tool_text(res)[:110])
+    still, detail = frozen()
+    record("X01", "the server was still paused after serving those calls", still, detail)
     m.close()
 
 
