@@ -5,8 +5,8 @@
 > Surefire, tạo `UniversalMinecraftMCP.jar` (khoảng 414 KB), rồi chạy hai bộ E2E bằng SDK MCP chính thức (Python 76/76,
 > TypeScript 47/47).
 >
-> JAR đó **đã được nạp vào một server Paper 1.21.11 thật** (job `paper-test`, lần chạy gần nhất 51513442140, 24-12): 16 mục kiểm thử của
-> đặc tả đều đạt, 143 kiểm tra, 0 lỗi, gồm thi hành thật `run_command`. Ngày 22 và 23-12-2026 job `paper-chat-test` (lần chạy cuối 51302147646) chạy **11 trong 12 mục
+> JAR đó **đã được nạp vào một server Paper 1.21.11 thật** (job `paper-test`, lần chạy gần nhất 51563445538, 24-12): 16 mục kiểm thử của
+> đặc tả đều đạt, 143 kiểm tra, 0 lỗi, gồm thi hành thật `run_command`; thêm 6 kiểm tra phụ khi server tạm dừng. Ngày 22 và 23-12-2026 job `paper-chat-test` (lần chạy cuối 51302147646) chạy **11 trong 12 mục
 > của AI Chat** trên Paper thật với client Minecraft do script điều khiển và một nhà cung cấp AI **giả lập**: 171 kiểm tra,
 > 0 lỗi (gồm cả 18 công cụ Minecraft mà AI Chat được phép dùng). **Nhưng** mục 5 (AI thật trả lời) **chưa chạy**, chưa có người chơi thật nào vào server trong các lần thử, và chưa thử
 > Paper 26.x. Build xanh không chứng minh những phần đó. Xem [báo cáo kiểm thử](bao-cao-kiem-thu.md).
@@ -66,8 +66,8 @@ về ChatGPT, Claude hay Gemini.
 ## 4. Kiểm thử trên server Paper thật
 
 Script `scripts/e2e/e2e_paper_server.py` tải/khởi động một server Paper thật, nạp JAR, rồi chạy 16 mục kiểm thử của đặc tả
-(S01-S16) qua HTTP thật và console thật. Nó đã chạy **hai lần** trên Paper 1.21.11 build 133 (GitHub Actions, 21 và 24-12-2026), cả
-hai lần đạt 16 mục (113 rồi 143 kiểm tra, 0 lỗi); trước đó phần máy khách HTTP/MCP của nó đã được thử với gateway ở mục 3 (31/31).
+(S01-S16) qua HTTP thật và console thật. Nó đã chạy **ba lần** trên Paper 1.21.11 build 133 (GitHub Actions, 21 và 24-12-2026), cả
+ba lần đạt 16 mục (113, 143 rồi 149 kiểm tra kể cả 6 kiểm tra phụ X01, 0 lỗi); trước đó phần máy khách HTTP/MCP của nó đã được thử với gateway ở mục 3 (31/31).
 
 ```bash
 pip install mcp pyyaml
@@ -126,7 +126,7 @@ File `.github/workflows/build.yml`:
 | Job | Khi nào chạy | Làm gì | Đã chạy chưa |
 |---|---|---|---|
 | `build` | mỗi lần push vào `main`/`master` và mỗi pull request | `mvn -B -ntp package` (kèm test đơn vị), kiểm tra bên trong JAR (`scripts/ci/inspect_jar.py`), đưa JAR + sha256 lên mục Artifacts, chạy E2E với SDK Python và TypeScript chính thức trên chính các lớp Maven vừa build | **Có**, xanh (20-12-2026) |
-| `paper-test` | **chạy tay** (Actions → *Build and test* → *Run workflow*), phải đánh dấu `run_paper_test` **và** `accept_eula` | tải Paper, chạy `e2e_paper_server.py`, in log server (đã che token) vào log của job và bảng kết quả S01-S16 vào trang tóm tắt của lần chạy, đưa báo cáo + log lên Artifacts | **Có**, xanh (24-12-2026, Paper 1.21.11: 16/16 mục, 143 kiểm tra) |
+| `paper-test` | **chạy tay** (Actions → *Build and test* → *Run workflow*), phải đánh dấu `run_paper_test` **và** `accept_eula` | tải Paper, chạy `e2e_paper_server.py`, in log server (đã che token) vào log của job và bảng kết quả S01-S16 vào trang tóm tắt của lần chạy, đưa báo cáo + log lên Artifacts | **Có**, xanh (24-12-2026, Paper 1.21.11: 16/16 mục, 143 kiểm tra + 6 kiểm tra phụ X01) |
 | `paper-chat-test` | **chạy tay**, phải đánh dấu `run_chat_test` **và** `accept_eula` | tải Paper, cài mineflayer, chạy `e2e_paper_ai_chat.py` (T01-T12 với máy chủ AI giả lập), in log server (đã che bí mật) vào log của job và bảng kết quả vào trang tóm tắt, đưa báo cáo + log đã che lên Artifacts `paper-chat-test-logs` | **Có**, xanh (23-12-2026, Paper 1.21.11: 171 kiểm tra, 0 lỗi; mục T05 chưa chạy). Lần đầu của mỗi đợt có kiểm tra đỏ (sai sót của script; và một lỗi nhỏ thật của plugin ở `broadcast_message`), đã sửa |
 | `paper-26-compile` | chạy tay, đánh dấu `compile_for_paper_26` | biên dịch + chạy test đơn vị + kiểm tra JAR với API Paper 26.x (profile `paper-26`, JDK 25) và in phiên bản `paper-api` đã được chọn | **Có**, xanh (20-12-2026) |
 
@@ -154,10 +154,10 @@ máy chủ lưu trữ riêng), nhưng đọc được log của job. Vì thế m
   (20-12-2026): khoảng phiên bản đó được Maven chọn thành `paper-api` **26.4.1.build.77-alpha** (tên có hậu tố `-alpha`),
   194 + 122 test đơn vị xanh, JAR đạt 16/16 kiểm tra nội dung (bytecode vẫn là Java 21). **Nạp và chạy trên server Paper 26.x:
   chưa thử.** `plugin.yml` khai báo `api-version: '1.21'`; chưa biết server 26.x có nạp được JAR này không.
-- `pause-when-empty-seconds`: tài liệu Paper nói tính năng này **tắt theo mặc định** vì "không tương thích với những gì
-  plugin mong đợi khi không có người chơi". Nếu admin bật nó, chưa biết tool có còn chạy được khi server trống người —
-  `--check-empty-pause` sinh ra để trả lời câu hỏi này. Cho đến khi có kết quả, đừng bật tính năng đó.
-- Script `e2e_paper_server.py`: đã chạy hai lần trên Paper thật (21 và 24-12-2026), cả hai lần đạt. Nó chạy không giao diện, chế độ offline, thế giới
+- `pause-when-empty-seconds`: **đã thử** (24-12-2026, run 51563445538, Paper 1.21.11, bước `--check-empty-pause`). Paper
+  tự ghi mặc định `-1` (tắt). Đặt thành 10 thì server tạm dừng thật khi không ai online, và MCP vẫn đọc (`server_info`,
+  `get_block`) và ghi (`set_time` đã duyệt) được. Các công cụ khác chưa thử ở trạng thái này.
+- Script `e2e_paper_server.py`: đã chạy ba lần trên Paper thật (21 và 24-12-2026), cả ba lần đạt. Nó chạy không giao diện, chế độ offline, thế giới
   phẳng, **không có người chơi**; vì vậy chưa kiểm tra: gợi ý Tab, LuckPerms, TLS và reverse proxy, Paper 26.x. Một lần chạy
   xanh trên một runner của GitHub chưa nói gì về máy của bạn.
 - Script `e2e_paper_ai_chat.py`: đã chạy năm lần trên Paper thật (lần năm 171/171), với client Minecraft do script điều khiển

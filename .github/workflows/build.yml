@@ -1,9 +1,9 @@
 # Universal Minecraft MCP Connector - build and tests.
 #
 # STATUS (24-12-2026): job "build" has run on GitHub and passed (Maven build, 194 + 122 unit tests, JAR inspection, the
-# two SDK end-to-end runs). Job "paper-26-compile" has run once and passed. Job "paper-test" has run twice on Paper
-# 1.21.11 build 133 and passed both times (S01-S16; the last run, 51513442140, passed 143 checks, including the real
-# execution of run_command). Those runs had no player. Job "paper-chat-test" (the in-game "@ai" chat with Minecraft
+# two SDK end-to-end runs). Job "paper-26-compile" has run once and passed. Job "paper-test" has run three times on Paper
+# 1.21.11 build 133 and passed every time (S01-S16; the last run, 51563445538, passed 143 checks, including the real
+# execution of run_command, plus 6 checks with the empty server paused). Those runs had no player. Job "paper-chat-test" (the in-game "@ai" chat with Minecraft
 # bots and a stand-in AI provider) has run five times on Paper 1.21.11 build 133: the last run passed 171 checks with
 # 0 failures (run 51302147646; every tool the AI chat may use has run on the real server); test T05, a real AI
 # answer, is not run (it needs an API key and a real service). No real person has played, and no real AI service

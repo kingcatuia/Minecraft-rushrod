@@ -73,9 +73,10 @@ chạy E2E Python là bình thường: SDK cố đóng một phiên mà gateway 
 
 ### 2.3. Trên server Paper thật (21 và 24-12-2026, GitHub Actions, job `paper-test`)
 
-Hai lần chạy, cùng khởi chạy tay với `run_paper_test`, `accept_eula`, Paper `1.21.11`, Java 21, job `paper-test` đều **xanh**:
-50698601232 (21-12, commit `31ad624`, 113 kiểm tra) và 51513442140 (24-12, commit `339202f`, 143 kiểm tra, mất 2 phút 25
-giây, thêm phần thi hành thật `run_command`). Bảng và số liệu dưới đây là của lần sau. Bạn đã đồng ý EULA của
+Ba lần chạy, cùng khởi chạy tay với `run_paper_test`, `accept_eula`, Paper `1.21.11`, Java 21, job `paper-test` đều **xanh**:
+50698601232 (21-12, commit `31ad624`, 113 kiểm tra), 51513442140 (24-12, commit `339202f`, 143 kiểm tra, mất 2 phút 25
+giây, thêm phần thi hành thật `run_command`) và 51563445538 (24-12, commit `39d9674`, 149 kiểm tra: 143 như lần trước cộng 6
+kiểm tra phụ X01 khi server tạm dừng). Bảng và số liệu dưới đây là của lần thứ hai, trừ mục X01. Bạn đã đồng ý EULA của
 Minecraft cho các lần chạy này (trả lời "Đồng ý, hãy chạy").
 
 | Thứ | Giá trị |
@@ -116,14 +117,19 @@ Những điều lần chạy này đã chứng minh (đều đối chiếu với
   lời (4 lần hỏi, chậm nhất 0,19 giây); watchdog của Paper không kích hoạt; 0 cảnh báo `Can't keep up`; TPS 20,01 sau tải.
 - Không token và không endpoint id nào xuất hiện trong console hay bất kỳ file log nào của cả lần chạy; `audit.log` ghi các
   thay đổi credentials.
+- **Server trống người và bị tạm dừng** (X01, lần chạy thứ ba): Paper 1.21.11 tự ghi mặc định `pause-when-empty-seconds=-1`
+  (tắt). Đặt thành 10 rồi khởi động lại, không ai vào: console in `Server empty for 10 seconds, pausing` và đồng hồ game đứng
+  yên (`time query gametime` không đổi sau 5 giây). Trong lúc đó `server_info` và `get_block` vẫn trả dữ liệu thật, `set_time`
+  được duyệt bằng `/umcp confirm` vẫn chạy (đồng hồ server hiện đúng 13000), và server vẫn đang tạm dừng sau đó. Chỉ ba công
+  cụ này được thử ở trạng thái tạm dừng.
 
-**Lần chạy này KHÔNG chứng minh:** chưa có người chơi nào vào server (`online_players` luôn là 0, chế độ offline, thế giới
-phẳng do script tạo; người chơi do script điều khiển chỉ có ở lần chạy AI Chat, mục 2.4); chỉ nhóm `read` và `set_time`
-(qua phê duyệt) được chạy ở lần này; các công cụ ghi khác (`set_weather`, `set_block`, `fill_blocks`, nhóm `player`
-và `chat`) chưa chạy ở lần này, chúng chạy ở mục 2.4; quyền trong game (Bukkit permission, LuckPerms), gợi ý Tab, lệnh `/umcp` do người chơi gõ chưa (quyền và
+**Các lần chạy này KHÔNG chứng minh:** chưa có người chơi nào vào server (`online_players` luôn là 0, chế độ offline, thế giới
+phẳng do script tạo; người chơi do script điều khiển chỉ có ở lần chạy AI Chat, mục 2.4); cổng ngoài chỉ chạy nhóm `read`,
+`set_time` và `run_command` (hai công cụ ghi đều qua phê duyệt); các công cụ ghi khác (`set_weather`, `set_block`,
+`fill_blocks`, nhóm `player` và `chat`) chạy ở mục 2.4; quyền trong game (Bukkit permission, LuckPerms), gợi ý Tab, lệnh `/umcp` do người chơi gõ chưa (quyền và
 lệnh của người chơi: mục 2.4); TLS tích hợp và reverse proxy thật chưa; mục 16 là 8 client thô + SDK chính thức chứ
 **không** phải nhiều nền tảng AI; máy CI chậm hơn và trống hơn một server thật nên TPS 20 không nói gì về server đông
-người; Paper 26.x và `pause-when-empty` (X01) chưa chạy; chỉ có **một** lần chạy, chưa lặp lại nhiều lần.
+người; Paper 26.x chưa chạy; job này mới chạy ba lần, mỗi lần trên một máy CI mới.
 
 ### 2.4. Trên server Paper thật, AI Chat (22 và 23-12-2026, GitHub Actions, job `paper-chat-test`)
 
@@ -238,7 +244,7 @@ Cột "Paper thật" là kết quả lần chạy 24-12-2026 (51513442140, mục
 | 12 | Ngắt session cũ | `RotationTest.regenerateAllKillsOldTokenEndpointSessionsAndStreams`; E2E "regenerate chỉ token cắt phiên đang mở" (10): máy khách Streamable HTTP, SSE và SDK đã xác thực đều bị cắt | **ĐẠT** (S12, 6/6): luồng SSE đang mở bị server đóng; session ID cũ chết dù gửi kèm credentials mới hợp lệ; `umcp sessions` không còn client cũ | S12 |
 | 13 | Khởi động lại server | `PersistenceTest.restartKeepsTheTokenAndEndpointButNotTheSessions`, `regeneratedCredentialsArePersistedAcrossRestarts`; E2E restart (8 + 3). Lưu ý: khởi động lại **gateway**, không phải server Minecraft | **ĐẠT** (S13, 9/9): `stop` thoát 0, plugin `Disabling`, cổng đóng; khởi động lại: cùng token + endpoint, phiên cũ mất | S13 |
 | 14 | Dữ liệu cấu hình được lưu | `PersistenceTest` (10), `ConfigFileTest` (11), `ConfigCheckTest` (11), `AtomicWriteTest` (10: ghi nguyên tử, giữ quyền tệp), `MiniYamlTest` (8) | **ĐẠT** (S14, 8/8): `config.yml` mẫu được ghi lần đầu; sửa tay + `umcp restart` có hiệu lực; `server.port` đổi vẫn giữ sau khởi động lại; credentials nạp từ đĩa. Việc `/umcp chat ...` ghi lại `config.yml` có giữ chú thích: **chưa** thử | S14 |
-| 15 | Server không treo khi AI gọi tools | `ConcurrencyTest.slowToolCallsDoNotStallTheGameThread`, `aStalledMainThreadTimesOutAndTheGatewayStaysResponsive`, `aFloodOfAnonymousRequestsDoesNotBreakTheServer`; `GameThreadTest` (8) — tất cả với **luồng chính giả**, chưa với vòng lặp tick 20 TPS thật | **ĐẠT** (S15, 5/5): 10 client × 20 lần gọi trong 1,3 giây: thành công 200, bận 0, lỗi 0; console trả lời < 0,2 giây; watchdog không kích hoạt; TPS 20,01 sau tải. Máy CI không người chơi; X01 chưa chạy | S15, X01 |
+| 15 | Server không treo khi AI gọi tools | `ConcurrencyTest.slowToolCallsDoNotStallTheGameThread`, `aStalledMainThreadTimesOutAndTheGatewayStaysResponsive`, `aFloodOfAnonymousRequestsDoesNotBreakTheServer`; `GameThreadTest` (8) — tất cả với **luồng chính giả**, chưa với vòng lặp tick 20 TPS thật | **ĐẠT** (S15, 5/5): 10 client × 20 lần gọi trong 1,3 giây: thành công 200, bận 0, lỗi 0; console trả lời < 0,2 giây; watchdog không kích hoạt; TPS 20,01 sau tải. Máy CI không người chơi; X01 (server tạm dừng) đạt ở lần chạy 51563445538 | S15, X01 |
 | 16 | Nhiều AI client (nếu có môi trường) | `ConcurrencyTest.manyClientsAtOnceEachKeepTheirOwnSession`, `sseStreamsPerAddressAreCapped`; E2E 8 client song song; hai SDK chính thức độc lập | **ĐẠT** (S16, 3/3): 8 client song song, mỗi client một phiên, không lẫn câu trả lời, `umcp sessions` liệt kê đủ. Là 8 client thô + SDK chính thức, **không** phải nhiều nền tảng AI | S16 |
 
 ## 4. 12 mục kiểm thử AI Chat (mục 13 của đặc tả)
@@ -324,7 +330,7 @@ loopback như proxy) để khóa tạm thời không chạm vào client tốt.
 | S13-S14 | sửa `config.yml` + `/umcp restart` (tool nhóm `world` xuất hiện); dừng hẳn Paper (mã thoát 0, plugin `Disabling`, cổng đóng, luồng SSE kết thúc), đổi `server.port`, khởi động lại: cùng token + endpoint còn dùng được, credentials nạp từ đĩa (file không đổi), mọi credentials cũ vẫn chết, không còn `connection-info.txt` |
 | S15 | 10 client x 20 lần gọi (`scan_area`, `get_block`...) trong khi console bị hỏi liên tục: mọi lệnh gọi quay về (không timeout/reset), phần lớn thành công, console luôn trả lời < 15 giây, watchdog của Paper không kích hoạt, server vẫn bình thường sau đó |
 | S16 | 8 client song song mỗi client một phiên riêng, câu trả lời không lẫn nhau, `/umcp sessions` liệt kê đủ |
-| X01 | (tùy chọn) `pause-when-empty-seconds=10`: tool còn được phục vụ khi server trống người? Chỉ thông tin, không quyết định mã thoát |
+| X01 | (tùy chọn) `pause-when-empty-seconds=10`: trước hết xác nhận server thật sự tạm dừng (đồng hồ game đứng yên), rồi đọc và ghi qua MCP, rồi xác nhận server vẫn đang tạm dừng. Chỉ thông tin, không quyết định mã thoát. Đạt 6/6 ngày 24-12-2026 |
 
 Script này **không** thay được bạn ở những chỗ cần con người hoặc dịch vụ thật: giao diện Claude/ChatGPT/Gemini thật, hành vi
 của reverse proxy/TLS thật. (Chat `@ai` trong game được thử bằng một script riêng, mục 6.1.)
@@ -430,8 +436,8 @@ câu dựa trên câu trước. 10. `/umcp chat provider <id>` đổi nhà cung 
 - Paper 26.x: **biên dịch được** với `paper-api` 26.4.1.build.77-alpha (CI, 20-12-2026, 194 + 122 test đơn vị xanh) nhưng chưa
   biết server 26.x có nạp và chạy được không. Chỉ Paper 1.21.11 build 133 đã chạy plugin này (log của Paper báo bản này
   "cũ hơn bản ổn định mới nhất 6 bản", bản mới nhất lúc đó là 26.3).
-- `pause-when-empty-seconds` bật: chưa biết tool có chạy khi server trống (tài liệu Paper cảnh báo tính năng này không
-  tương thích với những gì plugin mong đợi và để tắt theo mặc định).
+- `pause-when-empty-seconds` bật (Paper mặc định tắt, `-1`): `server_info`, `get_block` và `set_time` vẫn chạy khi server
+  tạm dừng (X01, mục 2.3). Các công cụ khác chưa thử ở trạng thái đó.
 - Dạng yêu cầu/phản hồi của OpenAI, Anthropic, Gemini lấy từ tài liệu chính thức và đã chạy với **máy chủ giả** do chúng tôi
   viết theo cùng tài liệu đó; chưa lần nào gọi dịch vụ thật. Nếu máy chủ giả và plugin hiểu sai tài liệu theo cùng một cách thì
   kiểm thử không phát hiện được: chỉ lần gọi thật (mục 5 của AI Chat) mới trả lời.
