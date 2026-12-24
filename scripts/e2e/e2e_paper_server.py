@@ -12,7 +12,8 @@ What it does (one Paper process, restarted once; five phases):
     1  first start with the sample config.yml: S01 S02 S03 S04 S05 S06 S07 S08
     2  edit config.yml, `umcp restart`, many clients, regenerate / revoke on the running server: S09 S10 S11 S12 S14 S16
     3  stop and start Paper again (with a changed port): S13 S14
-    4  approval flow for a write tool, load while polling the console, log scan for leaked secrets: S15
+    4  approval flow for a write tool, load while polling the console, run_command with the console group on,
+       log scan for leaked secrets: S05 S06 S15
     5  (optional, --check-empty-pause) server.properties pause-when-empty-seconds: do tools still work while paused?
 
 Conventions: every request that is *meant to fail* is sent with its own fake X-Forwarded-For address (the sample
@@ -1187,6 +1188,8 @@ def phase4(c: SimpleNamespace) -> None:
     behind = sum(1 for ln in s.lines if "Can't keep up" in ln)
     info(f"'Can't keep up' warnings during the whole run: {behind} (informational; a CI runner is slow)")
 
+    run_command_checks(c)
+
     # ---- secrets must not show up in the console or in any log file
     leaks = []
     files = list((c.root / "logs").glob("*.log")) + list(c.data.glob("*.log"))
@@ -1205,6 +1208,161 @@ def phase4(c: SimpleNamespace) -> None:
     audit = "\n".join(v for k, v in blobs.items() if k.startswith("audit"))
     if audit:
         record("S09", "the audit log records credential changes", "credentials" in audit.lower(), "")
+
+
+# --------------------------------------------------------------------------------------------- run_command
+
+def run_command_checks(c: SimpleNamespace) -> None:
+    """run_command for real, through the external gateway only (AI Chat never gets it): the console group is switched on
+    with a two-entry allow-list, every command still waits for an admin's approval, and what ran is judged by the server's
+    own console and files, not by the tool's answer. Note: the allow-list and the hard-deny list are applied when the
+    approved call is executed, so a command that can never run is still queued for approval first."""
+    s = c.server
+    cfg = c.data / "config.yml"
+    settings = {("tools", "groups", "console", "enabled"): True,
+                ("tools", "run-command", "allowed"): ["say", "time set"],
+                ("tools", "run-command", "capture-output"): False}
+    patch_config(cfg, settings)
+    s.command("umcp restart", timeout=60, quiet=3.0)
+    if not record("S06", "run_command: the MCP service is back after switching the console group on",
+                  wait_port(c.port, True, 30)):
+        return
+    m = wait_mcp(c.creds.url, c.creds.token, "run-command-client", 30)
+    _, tools = m.tools_list()
+    record("S05", "with the console group enabled, tools/list offers run_command",
+           "run_command" in {t.get("name") for t in tools})
+
+    def said(text: str) -> list[str]:
+        """Console lines showing that `say <text>` really ran: "[Sender] <text>" at the end of the line."""
+        rx = re.compile(r"\]\s*" + re.escape(text) + r"\s*$")
+        return [ln for ln in s.lines if rx.search(ln)]
+
+    def dispatched(command: str) -> bool:
+        # only the first line: a console line ends at a line break, so a two-line command could never match as a whole
+        first = command.splitlines()[0]
+        return any(f"AI run_command: {first}" in ln for ln in s.lines)
+
+    def call(command: str, approval: str | None = None) -> tuple[dict | None, str]:
+        args = {"command": command} if approval is None else {"command": command, "confirmation_id": approval}
+        _, res, err = m.tool("run_command", args)
+        return res, tool_text(res) if res else str(err)
+
+    def ask_approval(command: str) -> str | None:
+        res, text = call(command)
+        found = re.search(r"Approval id: ([A-Z0-9]{6})", text)
+        ok = (res or {}).get("isError") is True and "NOT EXECUTED" in text and found is not None
+        record("S06", f"run_command {command!r}: the first call runs nothing and returns an approval id",
+               ok and not dispatched(command), text[:90])
+        return found.group(1) if found else None
+
+    def approved_run(command: str) -> tuple[dict | None, str]:
+        approval = ask_approval(command)
+        if approval is None:
+            return None, "no approval id"
+        s.command(f"umcp confirm {approval}", quiet=1.5)
+        return call(command, approval)
+
+    # ---- an allowed command: nothing before the approval, exactly one run after it
+    command = "say e2e-run-approved"
+    approval = ask_approval(command)
+    if approval is not None:
+        res, text = call(command, approval)
+        record("S06", "retrying run_command before the admin approved is refused and nothing runs",
+               (res or {}).get("isError") is True and "not approved" in text and not said("e2e-run-approved"), text[:90])
+        s.command(f"umcp confirm {approval}", quiet=1.5)
+        res, text = call(command, approval)
+        data = tool_data(res)
+        hit = s.wait_for(r"\]\s*e2e-run-approved\s*$", 15)
+        record("S06", "after `umcp confirm` the command really runs: the server's own console shows the message",
+               (res or {}).get("isError") is not True and data.get("success") is True and data.get("command") == command
+               and hit is not None and dispatched(command), (said("e2e-run-approved") or ["no line"])[-1][-70:])
+        res, text = call(command, approval)
+        time.sleep(1.0)
+        record("S06", "the approval works once: a second use is refused and the command does not run again",
+               (res or {}).get("isError") is True and len(said("e2e-run-approved")) == 1,
+               f"{len(said('e2e-run-approved'))} run(s); {text[:60]}")
+
+    # ---- a denied request
+    command = "say e2e-run-denied"
+    approval = ask_approval(command)
+    if approval is not None:
+        s.command(f"umcp deny {approval}", quiet=1.5)
+        res, text = call(command, approval)
+        time.sleep(1.0)
+        record("S06", "after `umcp deny` the command is refused and never runs",
+               (res or {}).get("isError") is True and "denied" in text and not said("e2e-run-denied")
+               and not dispatched(command), text[:90])
+
+    # ---- approved but outside the policy: the allow-list and the hard-deny list still hold
+    def weather() -> tuple[bool, bool]:
+        worlds = tool_data(m.tool("list_worlds")[1]).get("worlds", [])
+        w = next((w for w in worlds if w.get("environment") == "NORMAL"), {})
+        return bool(w.get("raining")), bool(w.get("thundering"))
+
+    before_weather = weather()
+    cj_before = (c.data / "credentials.json").read_bytes()
+    ops = c.root / "ops.json"
+    ops_before = ops.read_bytes() if ops.exists() else b""
+    refusals = [
+        ("weather thunder", "not in tools.run-command.allowed"),
+        ("time add 5000", "not in tools.run-command.allowed"),
+        ("stop", "can never be run"),
+        ("minecraft:stop", "can never be run"),
+        ("op E2eMallory", "can never be run"),
+        ("umcp regenerate all confirm", "can never be run"),
+        ("say e2e-injected\nstop", "control, line-break"),
+    ]
+    for command, reason in refusals:
+        res, text = approved_run(command)
+        record("S06", f"run_command {command!r}: refused even with an admin's approval ({reason}), not dispatched",
+               (res or {}).get("isError") is True and reason in text and not dispatched(command), text[:110])
+    time.sleep(2.0)
+    _, listed, _ = s.command("list", expect=LIST_RE.pattern, timeout=20)
+    record("S06", "after all those refusals the server is still running and nothing they asked for happened",
+           listed and not any("Stopping server" in ln for ln in s.lines) and not said("e2e-injected")
+           and weather() == before_weather, f"weather {before_weather} -> {weather()}")
+    record("S09", "the refused `umcp regenerate` changed no credentials and the refused `op` made nobody an operator",
+           (c.data / "credentials.json").read_bytes() == cj_before
+           and (ops.read_bytes() if ops.exists() else b"") == ops_before)
+    m.close()
+
+    # ---- capture-output: true sends the command's output back to the AI (a different server API)
+    settings[("tools", "run-command", "capture-output")] = True
+    patch_config(cfg, settings)
+    s.command("umcp restart", timeout=60, quiet=3.0)
+    if not record("S06", "run_command: the MCP service is back with capture-output on", wait_port(c.port, True, 30)):
+        return
+    m = wait_mcp(c.creds.url, c.creds.token, "run-command-capture", 30)
+    res, text = approved_run("time set 6000")
+    data = tool_data(res)
+    output = data.get("output") or []
+    lines, _, _ = s.command("time query daytime", expect=r"The time is (\d+)", timeout=15)
+    mt = next((m_ for m_ in (re.search(r"The time is (\d+)", ln) for ln in lines) if m_), None)
+    record("S06", "with capture-output the approved `time set 6000` changes the server's time and returns its output",
+           (res or {}).get("isError") is not True and data.get("success") is True and any("6000" in o for o in output)
+           and mt is not None and 6000 <= int(mt.group(1)) <= 9000,
+           f"output {output[:2]}; {mt.group(0) if mt else 'no answer'}")
+    res, text = approved_run("say e2e-run-captured")
+    s.wait_for(r"\]\s*e2e-run-captured\s*$", 15)
+    record("S06", "with capture-output an approved `say` still reaches the console",
+           (res or {}).get("isError") is not True and len(said("e2e-run-captured")) == 1,
+           (said("e2e-run-captured") or ["no line"])[-1][-90:])
+    m.close()
+
+    # ---- the audit log: every attempt is recorded, and "ok" only for the three commands that ran
+    rows = []
+    for f in sorted(c.data.glob("audit*.log")):
+        for ln in f.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                rows.append(json.loads(ln))
+            except ValueError:
+                pass
+    calls = [r for r in rows if r.get("event") == "tool.call" and r.get("tool") == "run_command"]
+    ran = [r for r in calls if r.get("status") == "ok"]
+    wanted = ["e2e-run-approved", "time set 6000", "e2e-run-captured"]
+    record("S06", "the audit log records every run_command call, with status ok only for the three that ran",
+           len(calls) >= 20 and len(ran) == 3 and all(any(w in str(r.get("args")) for r in ran) for w in wanted),
+           f"{len(calls)} calls, {len(ran)} ok")
 
 
 # --------------------------------------------------------------------------------------------- phase 5
