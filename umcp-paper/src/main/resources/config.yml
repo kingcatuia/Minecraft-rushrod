@@ -169,7 +169,8 @@ tools:
   # trong danh sách: umcp, op, deop, stop, restart, reload, execute, function, whitelist, ban ...
   run-command:
     allowed: []
-    # true = gửi lại kết quả (output) của lệnh cho AI; có thể lộ thông tin server.
+    # true = gửi lại kết quả (output) của lệnh cho AI; có thể lộ thông tin server. Khi bật, tin của lệnh say
+    # mang tên "FeedbackForwardingSender" thay vì "Server" (Paper đặt cố định tên đó).
     capture-output: false
 
 # ------------------------------------------------------------------------------

@@ -3,8 +3,9 @@
 Real-server check of the Universal Minecraft MCP Connector: starts an actual Paper server with the built plugin
 JAR and talks to it over real HTTP. It follows the 16 mandatory tests of section 10 of the specification (S01..S16).
 
-STATUS (21-12-2026): it has run once against a real Paper 1.21.11 build 133 on GitHub Actions (run 50698601232) and
-    passed all 16 items, 113 checks. That server was headless, in offline mode, on a flat world and had NO real player.
+STATUS (24-12-2026): it has run twice against a real Paper 1.21.11 build 133 on GitHub Actions and passed all 16
+    items both times (run 50698601232: 113 checks; run 51513442140, which also executes run_command: 143 checks).
+    Those servers were headless, in offline mode, on a flat world and had NO real player.
     A green run proves exactly what the individual checks say and nothing more; it says nothing about ChatGPT,
     Claude, Gemini or any other AI platform, and it does not cover in-game AI chat (see e2e_paper_ai_chat.py for that).
 

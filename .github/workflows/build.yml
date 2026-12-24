@@ -1,12 +1,13 @@
 # Universal Minecraft MCP Connector - build and tests.
 #
-# STATUS (23-12-2026): job "build" has run on GitHub and passed (Maven build, 194 + 122 unit tests, JAR inspection, the
-# two SDK end-to-end runs). Job "paper-26-compile" has run once and passed. Job "paper-test" has run once on Paper
-# 1.21.11 build 133 and passed (S01-S16, 113 checks, run 50698601232). That run had no player. Job "paper-chat-test"
-# (the in-game "@ai" chat with Minecraft bots and a stand-in AI provider) has run five times on Paper 1.21.11 build 133: the
-# last run passed 171 checks with 0 failures (run 51302147646; every tool the AI chat may use has run on the real
-# server, run_command has never been executed); test T05, a real AI answer, is not run (it needs an
-# API key and a real service). No real person has played, and no real AI service has been called.
+# STATUS (24-12-2026): job "build" has run on GitHub and passed (Maven build, 194 + 122 unit tests, JAR inspection, the
+# two SDK end-to-end runs). Job "paper-26-compile" has run once and passed. Job "paper-test" has run twice on Paper
+# 1.21.11 build 133 and passed both times (S01-S16; the last run, 51513442140, passed 143 checks, including the real
+# execution of run_command). Those runs had no player. Job "paper-chat-test" (the in-game "@ai" chat with Minecraft
+# bots and a stand-in AI provider) has run five times on Paper 1.21.11 build 133: the last run passed 171 checks with
+# 0 failures (run 51302147646; every tool the AI chat may use has run on the real server); test T05, a real AI
+# answer, is not run (it needs an API key and a real service). No real person has played, and no real AI service
+# has been called.
 #
 # job "build"        runs on every push and pull request: Maven build + unit tests, then the end-to-end checks with
 #                    the OFFICIAL MCP SDKs (Python and TypeScript) against the real gateway in a separate process.
