@@ -118,4 +118,13 @@ scripts/e2e/             Kịch bản kiểm thử đầu-cuối bằng SDK MCP 
 docs/                    Tài liệu
 ```
 
-Giấy phép: chưa chọn (do tác giả quyết định trước khi công bố).
+## Giấy phép
+
+Dự án sử dụng **UMCP Free Redistribution License (UMCP-FRL) v1.0** — giấy phép riêng của tác giả, không phải giấy phép mã nguồn mở được OSI công nhận.
+
+- Được tải, sử dụng và chia sẻ miễn phí **bản gốc, không chỉnh sửa**.
+- Cấm bán lại, thu phí tải xuống/truy cập hoặc đưa UMCP vào gói trả phí để bán quyền truy cập.
+- Không được sửa đổi, đổi tên, tạo bản phái sinh hoặc phát hành bản đã sửa nếu chưa có chấp thuận trước bằng văn bản của **King Cat Uia**.
+- Khi chia sẻ bản gốc, phải giữ nguyên tên dự án, tên tác giả, thông báo bản quyền và giấy phép.
+
+Đọc đầy đủ: [LICENSE](LICENSE).
