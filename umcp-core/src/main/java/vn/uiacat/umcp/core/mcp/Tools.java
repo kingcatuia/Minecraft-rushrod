@@ -17,6 +17,12 @@ public final class Tools {
         ToolResult handle(ToolContext context, Map<String, Object> arguments) throws Exception;
     }
 
+    /** See {@link Tool#precheck}. */
+    @FunctionalInterface
+    public interface Precheck {
+        void check(ToolContext context, Map<String, Object> arguments) throws Exception;
+    }
+
     public static Builder define(String name) {
         return new Builder(name);
     }
@@ -33,6 +39,7 @@ public final class Tools {
         private Map<String, Object> schema = new SchemaBuilder().build();
         private final Map<String, Object> annotations = new LinkedHashMap<>();
         private Handler handler;
+        private Precheck precheck;
 
         private Builder(String name) {
             this.name = name;
@@ -79,6 +86,12 @@ public final class Tools {
             return this;
         }
 
+        /** Refusals that come before any approval request; see {@link Tool#precheck}. */
+        public Builder precheck(Precheck value) {
+            this.precheck = value;
+            return this;
+        }
+
         public Tool build() {
             Objects.requireNonNull(handler, "handler");
             final Map<String, Object> ann = annotations.isEmpty() ? null : new LinkedHashMap<>(annotations);
@@ -88,6 +101,7 @@ public final class Tools {
             final String g = group;
             final Map<String, Object> s = schema;
             final Handler h = handler;
+            final Precheck pre = precheck;
             return new Tool() {
                 @Override
                 public String name() {
@@ -117,6 +131,13 @@ public final class Tools {
                 @Override
                 public Map<String, Object> annotations() {
                     return ann;
+                }
+
+                @Override
+                public void precheck(ToolContext context, Map<String, Object> arguments) throws Exception {
+                    if (pre != null) {
+                        pre.check(context, arguments);
+                    }
                 }
 
                 @Override

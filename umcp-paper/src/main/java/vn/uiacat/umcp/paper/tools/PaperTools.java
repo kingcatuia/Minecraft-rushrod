@@ -2,9 +2,11 @@ package vn.uiacat.umcp.paper.tools;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -362,11 +364,9 @@ public final class PaperTools {
                 .group("chat")
                 .write(false, false)
                 .schema(Tools.schema().string("message", "The text to broadcast.", true, 1, 1000).build())
+                .precheck((ctx, args) -> message(args))
                 .handler((ctx, args) -> {
-                    String text = Args.cleanText(Args.string(args, "message", 1000), MAX_MESSAGE_CHARS);
-                    if (text.isEmpty()) {
-                        throw new ToolException("The message is empty after removing formatting.");
-                    }
+                    String text = message(args);
                     return ToolResult.data(ctx.onGameThread(() -> {
                         // Server#broadcast counts the console among its recipients (a real run reported 4 with 3
                         // players online). The tool reports the players who get the line, picked the same way
@@ -392,12 +392,10 @@ public final class PaperTools {
                         .string("player", "Exact player name.", true, 1, 64)
                         .string("message", "The text to send.", true, 1, 1000)
                         .build())
+                .precheck((ctx, args) -> message(args))
                 .handler((ctx, args) -> {
                     String name = Args.string(args, "player", 64);
-                    String text = Args.cleanText(Args.string(args, "message", 1000), MAX_MESSAGE_CHARS);
-                    if (text.isEmpty()) {
-                        throw new ToolException("The message is empty after removing formatting.");
-                    }
+                    String text = message(args);
                     return ToolResult.data(ctx.onGameThread(() -> {
                         Player p = player(name);
                         p.sendMessage(aiLine(text));
@@ -425,6 +423,11 @@ public final class PaperTools {
                         .string("world", "Target world. Defaults to the player's world.", false, 1, 64)
                         .bool("safe", "Refuse a destination inside solid blocks (default true).", false)
                         .build())
+                .precheck((ctx, args) -> {
+                    Args.coord(args, "x");
+                    Args.coord(args, "y");
+                    Args.coord(args, "z");
+                })
                 .handler((ctx, args) -> {
                     String name = Args.string(args, "player", 64);
                     double x = Args.coord(args, "x");
@@ -538,6 +541,13 @@ public final class PaperTools {
                         .string("item", "Item name such as diamond_pickaxe or minecraft:bread.", true, 1, 100)
                         .integer("amount", "How many (default 1).", false, 1L, 2304L)
                         .build())
+                .precheck((ctx, args) -> {
+                    String item = Args.blockId(Args.string(args, "item", 100));
+                    PaperSettings s = settings.get();
+                    Args.intInRange(args, "amount", 1, 1, s.giveMaxAmount);
+                    BlockPolicy policy = blockPolicy(s);
+                    ctx.onGameThread(() -> givableItem(item, policy));
+                })
                 .handler((ctx, args) -> {
                     String name = Args.string(args, "player", 64);
                     String item = Args.blockId(Args.string(args, "item", 100));
@@ -546,14 +556,8 @@ public final class PaperTools {
                     BlockPolicy policy = blockPolicy(s);
                     return ToolResult.data(ctx.onGameThread(() -> {
                         Player p = player(name);
-                        Material material = Material.matchMaterial(item);
-                        if (material == null || !material.isItem() || material.isAir()) {
-                            throw new ToolException("'" + Text.sanitize(item, 60) + "' is not an item that can be given.");
-                        }
+                        Material material = givableItem(item, policy);
                         String key = material.getKey().toString();
-                        if (policy.itemDenied(key)) {
-                            throw new ToolException("'" + key + "' can never be given through this tool.");
-                        }
                         Map<Integer, ItemStack> leftover = p.getInventory().addItem(new ItemStack(material, amount));
                         int notGiven = 0;
                         for (ItemStack rest : leftover.values()) {
@@ -582,6 +586,7 @@ public final class PaperTools {
                         .string("time", "day, noon, sunset, night, midnight, sunrise or 0-23999.", true, 1, 20)
                         .string("world", "World name. Defaults to the main world.", false, 1, 64)
                         .build())
+                .precheck((ctx, args) -> Args.parseTime(Args.string(args, "time", 20)))
                 .handler((ctx, args) -> {
                     long ticks = Args.parseTime(Args.string(args, "time", 20));
                     String worldName = Args.optString(args, "world", 64);
@@ -655,6 +660,11 @@ public final class PaperTools {
                         .integer("z", "Block Z.", true, (long) -COORD_LIMIT, (long) COORD_LIMIT)
                         .string("block", "Block name or block data string.", true, 1, 256)
                         .build())
+                .precheck((ctx, args) -> {
+                    String blockId = Args.blockId(Args.string(args, "block", 256));
+                    BlockPolicy policy = blockPolicy(settings.get());
+                    ctx.onGameThread(() -> parseBlock(blockId, policy));
+                })
                 .handler((ctx, args) -> {
                     String worldName = Args.optString(args, "world", 64);
                     int x = Args.blockCoord(args, "x");
@@ -697,24 +707,41 @@ public final class PaperTools {
                         .string("block", "Block name or block data string.", true, 1, 256)
                         .bool("only_air", "Only replace air (default false).", false)
                         .build())
+                .precheck((ctx, args) -> {
+                    PaperSettings s = settings.get();
+                    fillVolume(region(args), s);
+                    String blockId = Args.blockId(Args.string(args, "block", 256));
+                    BlockPolicy policy = blockPolicy(s);
+                    ctx.onGameThread(() -> parseBlock(blockId, policy));
+                })
                 .handler((ctx, args) -> fill(ctx, args))
                 .build();
     }
 
-    private ToolResult fill(ToolContext ctx, Map<String, Object> args) throws Exception {
-        String worldName = Args.optString(args, "world", 64);
-        Region region = Region.of(Args.blockCoord(args, "x1"), Args.blockCoord(args, "y1"),
+    private static Region region(Map<String, Object> args) throws ToolException {
+        return Region.of(Args.blockCoord(args, "x1"), Args.blockCoord(args, "y1"),
                 Args.blockCoord(args, "z1"), Args.blockCoord(args, "x2"), Args.blockCoord(args, "y2"),
                 Args.blockCoord(args, "z2"));
-        String blockId = Args.blockId(Args.string(args, "block", 256));
-        boolean onlyAir = Args.flag(args, "only_air", false);
-        PaperSettings s = settings.get();
-        BlockPolicy policy = blockPolicy(s);
+    }
+
+    /** The number of blocks, unless that is more than one call may ever fill. */
+    private static long fillVolume(Region region, PaperSettings s) throws ToolException {
         long volume = region.volume();
         if (volume > s.fillMaxBlocks) {
             throw new ToolException("The region has " + (volume == Long.MAX_VALUE ? "too many" : String.valueOf(volume))
                     + " blocks; the limit is " + s.fillMaxBlocks + " (tools.limits.fill-max-blocks). Fill in smaller parts.");
         }
+        return volume;
+    }
+
+    private ToolResult fill(ToolContext ctx, Map<String, Object> args) throws Exception {
+        String worldName = Args.optString(args, "world", 64);
+        Region region = region(args);
+        String blockId = Args.blockId(Args.string(args, "block", 256));
+        boolean onlyAir = Args.flag(args, "only_air", false);
+        PaperSettings s = settings.get();
+        BlockPolicy policy = blockPolicy(s);
+        long volume = fillVolume(region, s);
         // First main-thread step: everything that can be refused is checked before a single block changes.
         record Prepared(java.util.UUID worldId, String worldName, BlockData data) {
         }
@@ -827,18 +854,16 @@ public final class PaperTools {
                 .schema(Tools.schema()
                         .string("command", "The command without the leading slash.", true, 1, CommandPolicy.MAX_LENGTH)
                         .build())
+                .precheck((ctx, args) -> allowedCommand(settings.get(), args))
                 .handler((ctx, args) -> {
                     PaperSettings s = settings.get();
-                    CommandPolicy.Decision decision = commandPolicy(s).check(Args.string(args, "command",
-                            CommandPolicy.MAX_LENGTH));
-                    if (!decision.allowed()) {
-                        throw new ToolException("Command refused: " + decision.reason() + ".");
-                    }
-                    String command = decision.command();
+                    String command = allowedCommand(s, args);
                     ctx.log().info("AI run_command: " + command);
                     List<String> output = new ArrayList<>();
+                    // say, me, msg ... show the sender's name: only the console's name is fit for players to see
+                    boolean capture = s.captureCommandOutput && !CommandPolicy.namesTheSender(command);
                     boolean success = ctx.onGameThread(() -> AiExecution.run(() -> {
-                        CommandSender sender = s.captureCommandOutput
+                        CommandSender sender = capture
                                 ? server.createCommandSender(c -> {
                                     synchronized (output) {
                                         if (output.size() < 20) {
@@ -856,8 +881,10 @@ public final class PaperTools {
                             result.put("output", new ArrayList<Object>(output));
                         }
                     }
-                    if (!s.captureCommandOutput) {
-                        result.put("note", "Output is not captured; 'success' only says whether the server accepted "
+                    if (!capture) {
+                        result.put("note", (s.captureCommandOutput
+                                ? "This command shows the sender's name, so it ran as the server console (Server); "
+                                : "") + "Output is not captured; 'success' only says whether the server accepted "
                                 + "the command.");
                     }
                     return ToolResult.data(result);
@@ -866,6 +893,37 @@ public final class PaperTools {
     }
 
     // ================================================================================================== helpers
+
+    /** The command to dispatch; throws with the reason if it can never run. */
+    private String allowedCommand(PaperSettings s, Map<String, Object> args) throws ToolException {
+        CommandPolicy.Decision decision = commandPolicy(s).check(Args.string(args, "command",
+                CommandPolicy.MAX_LENGTH));
+        if (!decision.allowed()) {
+            throw new ToolException("Command refused: " + decision.reason() + ".");
+        }
+        return decision.command();
+    }
+
+    /** The message as players will see it; throws if nothing is left to show. */
+    private static String message(Map<String, Object> args) throws ToolException {
+        String text = Args.cleanText(Args.string(args, "message", 1000), MAX_MESSAGE_CHARS);
+        if (text.isEmpty()) {
+            throw new ToolException("The message is empty after removing formatting.");
+        }
+        return text;
+    }
+
+    /** Main thread only. The item that name stands for, unless it may never be handed out. */
+    private static Material givableItem(String item, BlockPolicy policy) throws ToolException {
+        Material material = Material.matchMaterial(item);
+        if (material == null || !material.isItem() || material.isAir()) {
+            throw new ToolException("'" + Text.sanitize(item, 60) + "' is not an item that can be given.");
+        }
+        if (policy.itemDenied(material.getKey().toString())) {
+            throw new ToolException("'" + material.getKey() + "' can never be given through this tool.");
+        }
+        return material;
+    }
 
     private BlockPolicy blockPolicy(PaperSettings s) {
         refresh(s);
@@ -880,7 +938,9 @@ public final class PaperTools {
     private synchronized void refresh(PaperSettings s) {
         if (policiesFor != s) {
             blockPolicy = new BlockPolicy(s.extraDeniedBlocks, s.extraDeniedItems);
-            commandPolicy = new CommandPolicy(s.commandAllowlist);
+            Set<String> extraDenied = new HashSet<>(s.extraDeniedBlocks);
+            extraDenied.addAll(s.extraDeniedItems);
+            commandPolicy = new CommandPolicy(s.commandAllowlist, extraDenied);
             policiesFor = s;
         }
     }

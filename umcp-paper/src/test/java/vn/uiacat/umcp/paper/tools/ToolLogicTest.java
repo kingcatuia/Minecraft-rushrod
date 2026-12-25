@@ -141,6 +141,69 @@ public class ToolLogicTest {
         assertFalse(p.check("//say hi").allowed());
     }
 
+    @Test
+    public void commandsThatRunOtherCommandsCanNeverRun() {
+        CommandPolicy p = policy("return", "schedule", "debug", "sudo", "esudo");
+        for (String cmd : new String[] {"return run stop", "minecraft:return run op Steve",
+                "schedule function a:b 1s", "debug function a:b", "sudo Admin op AI", "essentials:esudo Admin stop"}) {
+            CommandPolicy.Decision d = p.check(cmd);
+            assertFalse("must be refused: " + cmd, d.allowed());
+            assertTrue(d.reason(), d.reason().contains("can never be run"));
+        }
+    }
+
+    @Test
+    public void aCommandCannotBeAWayAroundTheBlockDenyList() {
+        CommandPolicy p = policy("setblock", "fill", "summon", "give", "data", "gamerule");
+        for (String cmd : new String[] {"setblock 0 0 0 command_block",
+                "setblock ~ ~ ~ minecraft:command_block[facing=up]{Command:\"stop\"}",
+                "SetBlock 0 0 0 Command_Block", "fill 0 0 0 1 1 1 repeating_command_block",
+                "summon minecraft:command_block_minecart", "give @p chain_command_block 1",
+                "summon item ~ ~ ~ {Item:{id:command_block,count:1}}",
+                "data merge entity @e[limit=1] {BlockState:{Name:\"jigsaw\"}}"}) {
+            CommandPolicy.Decision d = p.check(cmd);
+            assertFalse("must be refused: " + cmd, d.allowed());
+            assertTrue(d.reason(), d.reason().contains("can never be run"));
+        }
+        // the name hidden behind a string escape of NBT
+        String backslash = String.valueOf((char) 92);
+        for (String escape : new String[] {"u0061", "x61", "U00000061", "N{LATIN SMALL LETTER A}"}) {
+            String cmd = "summon falling_block ~ ~ ~ {BlockState:{Name:\"comm" + backslash + escape + "nd_block\"}}";
+            assertFalse("must be refused: " + cmd, p.check(cmd).allowed());
+        }
+        assertTrue(p.check("setblock 0 0 0 stone").allowed());
+        assertTrue("another word that only starts the same", p.check("gamerule command_blocks_work false").allowed());
+    }
+
+    @Test
+    public void chatCommandsMayMentionForbiddenBlocks() {
+        CommandPolicy p = policy("say", "msg", "tellraw");
+        assertTrue(p.check("say how do I get a command_block?").allowed());
+        assertTrue(p.check("msg Steve no command_block here").allowed());
+        assertTrue(p.check("tellraw @a \"jigsaw\"").allowed());
+    }
+
+    @Test
+    public void theConfiguredDenyListsAlsoApplyToCommands() {
+        CommandPolicy p = new CommandPolicy(List.of("setblock", "give", "say"), Set.of("tnt", "minecraft:lava"));
+        assertFalse(p.check("setblock 0 0 0 tnt").allowed());
+        assertFalse(p.check("setblock 0 0 0 minecraft:lava").allowed());
+        assertFalse(p.check("give @p TNT 64").allowed());
+        assertTrue(p.check("setblock 0 0 0 stone").allowed());
+        assertTrue(p.check("say no tnt please").allowed());
+    }
+
+    @Test
+    public void commandsThatShowTheSenderAreRecognised() {
+        for (String cmd : new String[] {"say hi", "/say hi", "minecraft:say hi", "ME waves", "msg Steve hi",
+                "tell Steve hi", "w Steve hi", "teammsg hi", "tm hi"}) {
+            assertTrue(cmd, CommandPolicy.namesTheSender(cmd));
+        }
+        for (String cmd : new String[] {"time set day", "tellraw @a \"x\"", "sayhello", "give Steve stone", ""}) {
+            assertFalse(cmd, CommandPolicy.namesTheSender(cmd));
+        }
+    }
+
     // ------------------------------------------------------------------------------------------ BlockPolicy
 
     @Test

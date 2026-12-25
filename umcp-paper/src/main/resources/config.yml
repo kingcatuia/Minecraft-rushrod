@@ -166,11 +166,15 @@ tools:
   # Tool run_command (nhóm console, chỉ cho client MCP bên ngoài). Danh sách rỗng = từ chối hết.
   # Mỗi mục là một chuỗi TỪ NGUYÊN VẸN đứng đầu lệnh: "time set" cho phép "time set day"
   # nhưng không cho "time add 5". Không có ký tự đại diện. Các lệnh sau luôn bị từ chối dù có
-  # trong danh sách: umcp, op, deop, stop, restart, reload, execute, function, whitelist, ban ...
+  # trong danh sách: umcp, op, deop, stop, restart, reload, execute, function, return, schedule,
+  # debug, sudo, whitelist, ban ... Ngoài lệnh chỉ hiện chữ (say, msg ...), lệnh nào nhắc đến
+  # block/vật phẩm cấm (command block, ... và denied-blocks/denied-items ở trên) cũng bị từ chối.
+  # Lệnh bị cấm được từ chối ngay, không tạo yêu cầu duyệt. Chỉ cho phép những lệnh thật sự cần:
+  # data, clone, plugin khác ... vẫn có thể dẫn tới việc chạy lệnh theo đường khác.
   run-command:
     allowed: []
-    # true = gửi lại kết quả (output) của lệnh cho AI; có thể lộ thông tin server. Khi bật, tin của lệnh say
-    # mang tên "FeedbackForwardingSender" thay vì "Server" (Paper đặt cố định tên đó).
+    # true = gửi lại kết quả (output) của lệnh cho AI; có thể lộ thông tin server. Riêng say, me, msg,
+    # tell, w, teammsg, tm luôn chạy bằng console để người chơi thấy tên "Server" (không lấy output).
     capture-output: false
 
 # ------------------------------------------------------------------------------

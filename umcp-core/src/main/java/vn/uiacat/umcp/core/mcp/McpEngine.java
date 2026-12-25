@@ -511,7 +511,19 @@ public final class McpEngine {
             return new Outcome(ToolResult.error("Invalid arguments: " + String.join("; ", problems)), "invalid");
         }
 
+        ToolContext ctx = new ToolContext(gameThread, config.toolTimeoutMs(), caller.clientIp(),
+                caller.sessionId(), log);
         if (needsApproval) {
+            // What no approval could make succeed is refused first: an admin is never asked about it.
+            try {
+                tool.precheck(ctx, args);
+            } catch (ToolException e) {
+                return new Outcome(ToolResult.error(e.getMessage()), "refused");
+            } catch (Exception e) {
+                log.error("Tool " + tool.name() + " failed while checking a call", e);
+                return new Outcome(ToolResult.error("The tool failed unexpectedly (details are in the server log)."),
+                        "error");
+            }
             String hash = PendingActionManager.hashArguments(args);
             if (confirmationId == null || confirmationId.isBlank()) {
                 PendingActionManager.Requested r = pending.request(tool.name(), tool.group(), args,
@@ -573,8 +585,6 @@ public final class McpEngine {
             return new Outcome(ToolResult.error("The request was interrupted."), "interrupted");
         }
         try {
-            ToolContext ctx = new ToolContext(gameThread, config.toolTimeoutMs(), caller.clientIp(),
-                    caller.sessionId(), log);
             ToolResult result = tool.call(ctx, args);
             if (result == null) {
                 return new Outcome(ToolResult.error("The tool returned no result."), "error");

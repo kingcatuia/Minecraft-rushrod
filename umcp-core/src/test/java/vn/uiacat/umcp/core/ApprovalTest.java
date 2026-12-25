@@ -10,11 +10,14 @@ import static vn.uiacat.umcp.core.TestSupport.handshake;
 import static vn.uiacat.umcp.core.TestSupport.toolIsError;
 import static vn.uiacat.umcp.core.TestSupport.toolText;
 
+import java.nio.file.Files;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.Test;
@@ -23,6 +26,10 @@ import vn.uiacat.umcp.core.TestSupport.Response;
 import vn.uiacat.umcp.core.auth.RotateScope;
 import vn.uiacat.umcp.core.json.Json;
 import vn.uiacat.umcp.core.mcp.PendingActionManager;
+import vn.uiacat.umcp.core.mcp.Tool;
+import vn.uiacat.umcp.core.mcp.ToolException;
+import vn.uiacat.umcp.core.mcp.ToolResult;
+import vn.uiacat.umcp.core.mcp.Tools;
 
 /** The human-in-the-loop approval flow for high-impact tools. */
 public class ApprovalTest {
@@ -146,6 +153,78 @@ public class ApprovalTest {
             Response r = write(h, sid, 1, "direct", null);
             assertFalse(toolIsError(r));
             assertEquals("done:direct", toolText(r));
+        }
+    }
+
+    // ------------------------------------------------------------------ calls no approval could make succeed
+
+    /** Needs approval. Refuses "forbidden" (and "later" once {@code strict}); its check crashes on "boom". */
+    private static Tool picky(AtomicBoolean strict, AtomicInteger runs) {
+        return Tools.define("test_picky").description("Test tool with a precheck.").group("world")
+                .schema(Tools.schema().string("value", "value", true).build()).write(false, true)
+                .precheck((ctx, args) -> {
+                    Object v = args.get("value");
+                    if ("boom".equals(v)) {
+                        throw new IllegalStateException("precheck blew up");
+                    }
+                    if ("forbidden".equals(v) || (strict.get() && "later".equals(v))) {
+                        throw new ToolException("'" + v + "' can never be run");
+                    }
+                })
+                .handler((ctx, args) -> {
+                    runs.incrementAndGet();
+                    return ToolResult.text("done:" + args.get("value"));
+                }).build();
+    }
+
+    private static Response pick(Harness h, String sid, long id, String value, String confirmation) {
+        Map<String, Object> args = Json.obj("value", value);
+        if (confirmation != null) {
+            args.put("confirmation_id", confirmation);
+        }
+        return call(h.url(), h.token, sid, id, "test_picky", args);
+    }
+
+    @Test
+    public void aCallThatCanNeverRunIsRefusedBeforeAnyoneIsAsked() throws Exception {
+        AtomicInteger runs = new AtomicInteger();
+        try (Harness h = Harness.start()) {
+            h.core.tools().register(picky(new AtomicBoolean(), runs));
+            String sid = handshake(h.url(), h.token);
+            Response r = pick(h, sid, 1, "forbidden", null);
+            assertTrue(toolIsError(r));
+            assertEquals("'forbidden' can never be run", toolText(r));
+            assertEquals("a made-up approval id changes nothing", "'forbidden' can never be run",
+                    toolText(pick(h, sid, 2, "forbidden", "ABCDEF")));
+            Response crash = pick(h, sid, 3, "boom", null);
+            assertTrue(toolIsError(crash));
+            assertTrue(toolText(crash), toolText(crash).contains("failed unexpectedly"));
+            assertTrue("no admin is notified", h.approvals.isEmpty());
+            assertTrue("nothing waits in /umcp pending", h.core.pending().list().isEmpty());
+            assertEquals(0, runs.get());
+            String audit = Files.readString(h.dir.resolve("audit.log"));
+            assertTrue(audit, audit.contains("\"refused\""));
+            assertFalse(audit, audit.contains("approval.requested"));
+            // the same tool still asks for approval when the call could succeed
+            idFrom(pick(h, sid, 4, "fine", null));
+            assertEquals(1, h.approvals.size());
+        }
+    }
+
+    @Test
+    public void anApprovedCallThatHasSinceBecomeForbiddenDoesNotRun() {
+        AtomicBoolean strict = new AtomicBoolean();
+        AtomicInteger runs = new AtomicInteger();
+        try (Harness h = Harness.start()) {
+            h.core.tools().register(picky(strict, runs));
+            String sid = handshake(h.url(), h.token);
+            String id = idFrom(pick(h, sid, 1, "later", null));
+            assertNotNull(h.core.pending().approve(id, "Admin"));
+            strict.set(true);
+            Response r = pick(h, sid, 2, "later", id);
+            assertTrue(toolIsError(r));
+            assertEquals("'later' can never be run", toolText(r));
+            assertEquals(0, runs.get());
         }
     }
 

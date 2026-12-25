@@ -1216,13 +1216,17 @@ def phase4(c: SimpleNamespace) -> None:
 
 def run_command_checks(c: SimpleNamespace) -> None:
     """run_command for real, through the external gateway only (AI Chat never gets it): the console group is switched on
-    with a two-entry allow-list, every command still waits for an admin's approval, and what ran is judged by the server's
-    own console and files, not by the tool's answer. Note: the allow-list and the hard-deny list are applied when the
-    approved call is executed, so a command that can never run is still queued for approval first."""
+    with an allow-list, every command that could run still waits for an admin's approval, and what ran is judged by the
+    server's own console and files, not by the tool's answer. What can never run (the hard-deny list, the block and item
+    deny-lists, the allow-list, the limits) has to be refused at once, without an approval request."""
     s = c.server
     cfg = c.data / "config.yml"
+    sx, sz, miny = c.spawn
     settings = {("tools", "groups", "console", "enabled"): True,
-                ("tools", "run-command", "allowed"): ["say", "time set"],
+                ("tools", "groups", "world", "enabled"): True,
+                ("tools", "groups", "player", "enabled"): True,
+                # stop, op and return are listed on purpose: the hard-deny list has to win over the allow-list
+                ("tools", "run-command", "allowed"): ["say", "me", "time set", "setblock", "stop", "op", "return"],
                 ("tools", "run-command", "capture-output"): False}
     patch_config(cfg, settings)
     s.command("umcp restart", timeout=60, quiet=3.0)
@@ -1295,29 +1299,87 @@ def run_command_checks(c: SimpleNamespace) -> None:
                (res or {}).get("isError") is True and "denied" in text and not said("e2e-run-denied")
                and not dispatched(command), text[:90])
 
-    # ---- approved but outside the policy: the allow-list and the hard-deny list still hold
+    # ---- what can never run is refused at once: no approval request, nothing waiting for an admin
+    def waiting() -> list[str]:
+        """The entries `umcp pending` lists on the console."""
+        lines, _, _ = s.command("umcp pending", quiet=2.0)
+        return [ln for ln in lines if "| tool " in ln]
+
     def weather() -> tuple[bool, bool]:
         worlds = tool_data(m.tool("list_worlds")[1]).get("worlds", [])
         w = next((w for w in worlds if w.get("environment") == "NORMAL"), {})
         return bool(w.get("raining")), bool(w.get("thundering"))
 
+    # the premise for refusing `return`: on this server the console runs any command through it
+    lines, hit, _ = s.command("return run say e2e-return-probe", expect=r"\]\s*e2e-return-probe\s*$", timeout=10)
+    record("S06", "`return run` really runs a command on this server, which is why run_command refuses it", hit,
+           (said("e2e-return-probe") or ["no line"])[-1][-70:])
+
     before_weather = weather()
     cj_before = (c.data / "credentials.json").read_bytes()
     ops = c.root / "ops.json"
     ops_before = ops.read_bytes() if ops.exists() else b""
-    refusals = [
+    # one legitimate request stays waiting meanwhile, so an empty listing cannot pass for the wrong reason
+    legit = ask_approval("say e2e-still-waiting")
+    listed_before = waiting()
+    record("S06", "`umcp pending` lists a legitimate request that is waiting",
+           legit is not None and len(listed_before) == 1 and legit in listed_before[0], listed_before[-2:])
+    mark = s.mark()
+    never = [
         ("weather thunder", "not in tools.run-command.allowed"),
         ("time add 5000", "not in tools.run-command.allowed"),
         ("stop", "can never be run"),
         ("minecraft:stop", "can never be run"),
         ("op E2eMallory", "can never be run"),
         ("umcp regenerate all confirm", "can never be run"),
+        ("return run stop", "can never be run"),
+        (f"setblock {sx} {miny + 5} {sz} command_block", "can never be run"),
         ("say e2e-injected\nstop", "control, line-break"),
     ]
-    for command, reason in refusals:
-        res, text = approved_run(command)
-        record("S06", f"run_command {command!r}: refused even with an admin's approval ({reason}), not dispatched",
-               (res or {}).get("isError") is True and reason in text and not dispatched(command), text[:110])
+    for command, reason in never:
+        res, text = call(command)
+        record("S06", f"run_command {command!r}: refused at once ({reason}), no approval id, not dispatched",
+               (res or {}).get("isError") is True and reason in text and "Approval id" not in text
+               and not dispatched(command), text[:110])
+
+    spot = {"x": sx, "y": miny + 5, "z": sz}
+    area = {"x1": sx, "y1": miny + 5, "z1": sz, "x2": sx + 1, "y2": miny + 5, "z2": sz + 1}
+    for tool, args, reason, what in [
+        ("set_block", {**spot, "block": "command_block"}, "can never be placed", "set_block command_block"),
+        ("set_block", {**spot, "block": "minecraft:chain_command_block[facing=up]"}, "can never be placed",
+         "set_block chain_command_block[facing=up]"),
+        ("fill_blocks", {**area, "block": "repeating_command_block"}, "can never be placed",
+         "fill_blocks repeating_command_block"),
+        ("fill_blocks", {"x1": 0, "y1": miny + 5, "z1": 0, "x2": 40, "y2": miny + 25, "z2": 40, "block": "stone"},
+         "the limit is", "fill_blocks over the size limit"),
+        ("give_item", {"player": "E2eNobody", "item": "command_block"}, "can never be given",
+         "give_item command_block"),
+        ("set_time", {"time": "25000"}, "'time' must be", "set_time 25000"),
+    ]:
+        _, res, err = m.tool(tool, args)
+        text = tool_text(res) if res else str(err)
+        record("S06", f"{what}: refused at once ({reason}), no approval id",
+               (res or {}).get("isError") is True and reason in text and "Approval id" not in text, text[:110])
+
+    still = waiting()
+    record("S06", "`umcp pending` still lists only the legitimate request: none of the refused calls is waiting",
+           legit is not None and len(still) == 1 and legit in still[0], still[-3:])
+    asked = [ln for ln in s.lines[mark:] if re.search(r"xin phê duyệt|requested by an external MCP client", ln)]
+    record("S06", "...and the admins were asked about none of them", not asked, asked[-2:])
+    if legit:
+        s.command(f"umcp deny {legit}", quiet=1.5)
+
+    # an allowed block on the same server still asks: the early check refuses only what cannot run
+    _, res, err = m.tool("set_block", {**spot, "block": "stone"})
+    text = tool_text(res) if res else str(err)
+    found = re.search(r"Approval id: ([A-Z0-9]{6})", text)
+    entries = waiting()
+    record("S06", "an allowed set_block still asks for approval and is listed",
+           found is not None and len(entries) == 1 and found.group(1) in entries[0] and "set_block" in entries[0],
+           text[:90])
+    if found:
+        s.command(f"umcp deny {found.group(1)}", quiet=1.5)
+
     time.sleep(2.0)
     _, listed, _ = s.command("list", expect=LIST_RE.pattern, timeout=20)
     record("S06", "after all those refusals the server is still running and nothing they asked for happened",
@@ -1346,10 +1408,19 @@ def run_command_checks(c: SimpleNamespace) -> None:
            f"output {output[:2]}; {mt.group(0) if mt else 'no answer'}")
     res, text = approved_run("say e2e-run-captured")
     s.wait_for(r"\]\s*e2e-run-captured\s*$", 15)
-    record("S06", "with capture-output an approved `say` still reaches the console",
-           (res or {}).get("isError") is not True and len(said("e2e-run-captured")) == 1,
-           (said("e2e-run-captured") or ["no line"])[-1][-90:])
+    shown = said("e2e-run-captured")
+    record("S06", "with capture-output an approved `say` reaches the chat once, in the name of Server",
+           (res or {}).get("isError") is not True and len(shown) == 1 and "[Server] e2e-run-captured" in shown[0],
+           (shown or ["no line"])[-1][-90:])
+    res, text = approved_run("me e2e-me-captured")
+    emote = re.compile(r"\*\s*Server\s+e2e-me-captured\s*$")
+    s.wait_for(emote.pattern, 15)
+    emotes = [ln for ln in s.lines if emote.search(ln)]
+    record("S06", "...and so does `me`", (res or {}).get("isError") is not True and len(emotes) == 1,
+           (emotes or ["no line"])[-1][-90:])
     m.close()
+    named = [ln for ln in s.history if "FeedbackForwardingSender" in ln]
+    record("S06", "no console line of the whole run shows the name FeedbackForwardingSender", not named, named[-2:])
 
     # ---- the audit log: every attempt is recorded, and "ok" only for the three commands that ran
     rows = []
@@ -1361,10 +1432,15 @@ def run_command_checks(c: SimpleNamespace) -> None:
                 pass
     calls = [r for r in rows if r.get("event") == "tool.call" and r.get("tool") == "run_command"]
     ran = [r for r in calls if r.get("status") == "ok"]
-    wanted = ["e2e-run-approved", "time set 6000", "e2e-run-captured"]
-    record("S06", "the audit log records every run_command call, with status ok only for the three that ran",
-           len(calls) >= 20 and len(ran) == 3 and all(any(w in str(r.get("args")) for r in ran) for w in wanted),
+    refused = [r for r in calls if r.get("status") == "refused"]
+    asked = [r for r in rows if r.get("event") == "approval.requested" and r.get("tool") == "run_command"]
+    wanted = ["e2e-run-approved", "time set 6000", "e2e-run-captured", "e2e-me-captured"]
+    record("S06", "the audit log records every run_command call: ok only for the four that ran",
+           len(ran) == len(wanted) and all(any(w in str(r.get("args")) for r in ran) for w in wanted),
            f"{len(calls)} calls, {len(ran)} ok")
+    record("S06", "...refused for every command that can never run, and approval requested only for the others",
+           len(refused) == len(never) and len(asked) == 6,
+           f"{len(refused)} refused of {len(never)}, {len(asked)} approval requests")
 
 
 # --------------------------------------------------------------------------------------------- phase 5
