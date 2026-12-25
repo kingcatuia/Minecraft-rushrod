@@ -1,0 +1,39 @@
+UMCP FREE REDISTRIBUTION LICENSE (UMCP-FRL)
+Version 1.0
+Copyright (c) 2026 King Cat Uia. All rights reserved.
+
+This license applies to the Universal Minecraft MCP Connector (UMCP), including its source code, compiled binaries, documentation, and accompanying project files, unless a file contains a separate license notice.
+
+1. Permission to use
+You may download, install, run, and use an unmodified copy of UMCP for personal or organizational purposes, provided that you comply with this license.
+
+2. Free redistribution of the original
+You may redistribute UMCP only as an exact, unmodified copy of the version received from the copyright holder or an authorized distribution source.
+Redistribution must be free of charge. You may not sell UMCP, resell it, charge access or download fees for it, require payment or donations to obtain it, or include it in a paid package or service where access to UMCP is being sold.
+
+When redistributing UMCP, you must include this license and retain all copyright, author, and attribution notices.
+
+3. No modification or derivative distribution
+You may not modify, adapt, translate, patch, rebrand, rename, or create derivative versions of UMCP or its source code without prior written permission from King Cat Uia.
+You may not publish, distribute, sublicense, or otherwise make available modified versions or derivative works without that permission.
+This restriction applies even if the modified version is distributed free of charge.
+
+4. Attribution and project identity
+You must preserve the name "Universal Minecraft MCP Connector (UMCP)", the author attribution "King Cat Uia", all copyright notices, and this license in every permitted redistribution.
+You may not claim or imply that you are the original author, copyright holder, or official publisher of UMCP.
+You may not present a fork, repack, renamed build, or modified version as an official UMCP release.
+This license does not grant permission to use the author's or project's names, logos, or other branding to suggest endorsement.
+
+5. Permission requests
+Any permission not expressly granted by this license must be obtained in advance in writing from King Cat Uia. Permission may be granted or refused at the copyright holder's discretion.
+
+6. Termination
+Any violation of this license automatically terminates the permissions granted to the violating party. Those permissions may be reinstated only with written authorization from the copyright holder.
+
+7. Disclaimer
+UMCP is provided "AS IS", without warranties or conditions of any kind, to the maximum extent permitted by applicable law. The copyright holder is not liable for claims or damages arising from use or redistribution of the software, to the maximum extent permitted by applicable law.
+
+8. Rights not granted
+All rights not expressly granted above are reserved by King Cat Uia. This is a custom, restrictive license; it is not an open-source license approved by the Open Source Initiative (OSI).
+
+END OF LICENSE
