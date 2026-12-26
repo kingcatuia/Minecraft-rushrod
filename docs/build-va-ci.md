@@ -1,13 +1,13 @@
 # Build, kiểm thử và CI
 
-> **Tình trạng thật (23-12-2026):** dự án **đã build thành công bằng Maven trên GitHub Actions** (repo
-> `kingcatuia/Minecraft-rushrod`). Lần build biên dịch với `paper-api` thật, chạy 194 test lõi + 122 test phần Paper bằng
-> Surefire, tạo `UniversalMinecraftMCP.jar` (khoảng 414 KB), rồi chạy hai bộ E2E bằng SDK MCP chính thức (Python 76/76,
+> **Tình trạng thật (26-12-2026):** dự án **đã build thành công bằng Maven trên GitHub Actions** (repo
+> `kingcatuia/Minecraft-rushrod`). Lần build biên dịch với `paper-api` thật, chạy 196 test lõi + 132 test phần Paper bằng
+> Surefire, tạo `UniversalMinecraftMCP.jar` (khoảng 418 KB), rồi chạy hai bộ E2E bằng SDK MCP chính thức (Python 76/76,
 > TypeScript 47/47).
 >
-> JAR đó **đã được nạp vào một server Paper 1.21.11 thật** (job `paper-test`, lần chạy gần nhất 51563445538, 24-12): 16 mục kiểm thử của
-> đặc tả đều đạt, 143 kiểm tra, 0 lỗi, gồm thi hành thật `run_command`; thêm 6 kiểm tra phụ khi server tạm dừng. Ngày 22 và 23-12-2026 job `paper-chat-test` (lần chạy cuối 51302147646) chạy **11 trong 12 mục
-> của AI Chat** trên Paper thật với client Minecraft do script điều khiển và một nhà cung cấp AI **giả lập**: 171 kiểm tra,
+> JAR đó **đã được nạp vào một server Paper 1.21.11 thật** (job `paper-test`, lần chạy gần nhất 51881065351, 26-12): 16 mục kiểm thử của
+> đặc tả đều đạt, 154 kiểm tra, 0 lỗi, gồm thi hành thật `run_command`; thêm 6 kiểm tra phụ khi server tạm dừng. Cùng lần chạy đó, job `paper-chat-test` chạy **11 trong 12 mục
+> của AI Chat** trên Paper thật với client Minecraft do script điều khiển và một nhà cung cấp AI **giả lập**: 172 kiểm tra,
 > 0 lỗi (gồm cả 18 công cụ Minecraft mà AI Chat được phép dùng). **Nhưng** mục 5 (AI thật trả lời) **chưa chạy**, chưa có người chơi thật nào vào server trong các lần thử, và chưa thử
 > Paper 26.x. Build xanh không chứng minh những phần đó. Xem [báo cáo kiểm thử](bao-cao-kiem-thu.md).
 >
@@ -66,8 +66,8 @@ về ChatGPT, Claude hay Gemini.
 ## 4. Kiểm thử trên server Paper thật
 
 Script `scripts/e2e/e2e_paper_server.py` tải/khởi động một server Paper thật, nạp JAR, rồi chạy 16 mục kiểm thử của đặc tả
-(S01-S16) qua HTTP thật và console thật. Nó đã chạy **ba lần** trên Paper 1.21.11 build 133 (GitHub Actions, 21 và 24-12-2026), cả
-ba lần đạt 16 mục (113, 143 rồi 149 kiểm tra kể cả 6 kiểm tra phụ X01, 0 lỗi); trước đó phần máy khách HTTP/MCP của nó đã được thử với gateway ở mục 3 (31/31).
+(S01-S16) qua HTTP thật và console thật. Nó đã chạy **năm lần** trên Paper 1.21.11 build 133 (GitHub Actions, từ 21 đến 26-12-2026), cả
+năm lần đạt 16 mục (113, 143, 149, 160 rồi 160 kiểm tra; từ lần thứ ba gồm 6 kiểm tra phụ X01; 0 lỗi); trước đó phần máy khách HTTP/MCP của nó đã được thử với gateway ở mục 3 (31/31).
 
 ```bash
 pip install mcp pyyaml
@@ -97,8 +97,8 @@ Chat trong game (`@ai`) **không** nằm trong script này vì cần client Mine
 Script `scripts/e2e/e2e_paper_ai_chat.py` chạy 12 mục kiểm thử AI Chat (T01-T12) trên một server Paper thật. Các "người chơi" là
 client Minecraft thật do [mineflayer](https://github.com/PrismarineJS/mineflayer) điều khiển (`scripts/e2e/chat_bot.mjs`); họ gõ
 `@ai ...` và lệnh `/umcp ...` vào chat. Nhà cung cấp AI là một **máy chủ HTTP giả lập** (`scripts/e2e/mock_ai_server.py`) nói đúng
-bốn dạng yêu cầu của plugin. Nó đã chạy năm lần trên Paper 1.21.11 build 133 (GitHub Actions, 22 và 23-12-2026): lần năm đạt
-171/171 kiểm tra; mục T05 (AI thật trả lời) được báo là *NOT TESTED*, không đếm là đạt hay hỏng.
+bốn dạng yêu cầu của plugin. Nó đã chạy bảy lần trên Paper 1.21.11 build 133 (GitHub Actions, từ 22 đến 26-12-2026): lần gần nhất đạt
+172/172 kiểm tra; mục T05 (AI thật trả lời) được báo là *NOT TESTED*, không đếm là đạt hay hỏng.
 
 ```bash
 pip install pyyaml
@@ -152,15 +152,15 @@ máy chủ lưu trữ riêng), nhưng đọc được log của job. Vì thế m
   hàm Bukkit/Paper mà mã gọi tồn tại; nó không nói rằng chúng hoạt động đúng khi chạy.
 - Paper 26.x: profile `-P paper-26` (đặt `paper.api.version` là `[26.3.build,)`, cần JDK 25 để chạy Maven) **biên dịch được**
   (20-12-2026): khoảng phiên bản đó được Maven chọn thành `paper-api` **26.4.1.build.77-alpha** (tên có hậu tố `-alpha`),
-  194 + 122 test đơn vị xanh, JAR đạt 16/16 kiểm tra nội dung (bytecode vẫn là Java 21). **Nạp và chạy trên server Paper 26.x:
+  194 + 122 test đơn vị xanh (số test lúc đó), JAR đạt 16/16 kiểm tra nội dung (bytecode vẫn là Java 21). **Nạp và chạy trên server Paper 26.x:
   chưa thử.** `plugin.yml` khai báo `api-version: '1.21'`; chưa biết server 26.x có nạp được JAR này không.
 - `pause-when-empty-seconds`: **đã thử** (24-12-2026, run 51563445538, Paper 1.21.11, bước `--check-empty-pause`). Paper
   tự ghi mặc định `-1` (tắt). Đặt thành 10 thì server tạm dừng thật khi không ai online, và MCP vẫn đọc (`server_info`,
   `get_block`) và ghi (`set_time` đã duyệt) được. Các công cụ khác chưa thử ở trạng thái này.
-- Script `e2e_paper_server.py`: đã chạy ba lần trên Paper thật (21 và 24-12-2026), cả ba lần đạt. Nó chạy không giao diện, chế độ offline, thế giới
+- Script `e2e_paper_server.py`: đã chạy năm lần trên Paper thật (từ 21 đến 26-12-2026), cả năm lần đạt. Nó chạy không giao diện, chế độ offline, thế giới
   phẳng, **không có người chơi**; vì vậy chưa kiểm tra: gợi ý Tab, LuckPerms, TLS và reverse proxy, Paper 26.x. Một lần chạy
   xanh trên một runner của GitHub chưa nói gì về máy của bạn.
-- Script `e2e_paper_ai_chat.py`: đã chạy năm lần trên Paper thật (lần năm 171/171), với client Minecraft do script điều khiển
+- Script `e2e_paper_ai_chat.py`: đã chạy bảy lần trên Paper thật (lần gần nhất 172/172), với client Minecraft do script điều khiển
   và nhà cung cấp AI giả lập. Nó đã kiểm tra lệnh `/umcp` do người chơi gõ, quyền Bukkit (OP, người chơi thường, `permissions.yml`),
   bộ lắng nghe chat `@ai` và 18 công cụ Minecraft (mọi công cụ AI Chat được phép dùng). Chưa kiểm tra: **một dịch vụ AI thật trả lời** (T05), LuckPerms, plugin chat
   khác cùng lắng nghe chat, client chính thức và chat có chữ ký. (`run_command` không bao giờ đưa
