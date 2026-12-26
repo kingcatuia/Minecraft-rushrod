@@ -106,6 +106,8 @@ public final class ChatSettings {
             }
             String model = c.getString(base + "model", "");
             String envName = c.getString(base + "api-key-env", "").trim();
+            // Read even when the variable supplies the key: a setting nobody asks for is reported as a typo.
+            String inline = c.getString(base + "api-key", "").trim();
             String key = "";
             String source = "none";
             if (!envName.isEmpty()) {
@@ -115,14 +117,11 @@ public final class ChatSettings {
                     source = "env:" + envName;
                 }
             }
-            if (key.isEmpty()) {
-                String inline = c.getString(base + "api-key", "").trim();
-                if (!inline.isEmpty()) {
-                    key = inline;
-                    source = "config";
-                    warnings.add("chat.providers." + id + ".api-key is stored in plain text in config.yml; "
-                            + "prefer api-key-env with an environment variable");
-                }
+            if (key.isEmpty() && !inline.isEmpty()) {
+                key = inline;
+                source = "config";
+                warnings.add("chat.providers." + id + ".api-key is stored in plain text in config.yml; "
+                        + "prefer api-key-env with an environment variable");
             }
             map.put(id, new ProviderSettings(id, type, baseUrl, model, key, source));
         }

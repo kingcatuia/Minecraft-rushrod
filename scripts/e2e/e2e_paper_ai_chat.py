@@ -1500,6 +1500,11 @@ def final_scan(c: SimpleNamespace) -> None:
                   or re.match(r"\s*at vn\.uiacat\.", ln))]
     record("T12", "the server log has no ERROR line and no exception from the plugin during the whole run (WARN lines "
                   "for failed AI requests are expected)", not noisy, noisy[:3])
+    # 5. No key of this valid config.yml is called a typo. The stand-in providers take their key from an environment
+    #    variable and keep the empty `api-key` line, which used to be reported as unknown.
+    typos = [ln for ln in s.history if "is not a setting of this plugin" in ln]
+    record("T10", "no line of config.yml was reported as 'not a setting of this plugin' during the whole run",
+           not typos, typos[:2])
 
 
 # --------------------------------------------------------------------------------------------- main

@@ -145,6 +145,18 @@ public class ConfigFileTest {
     }
 
     @Test
+    public void keysFromTheEnvironmentDoNotMakeTheFileLookMistyped() throws IOException {
+        // The recommended setup: the key is in an environment variable and api-key stays empty in the file.
+        Set<String> variables = Set.of("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY");
+        Loaded l = load(shipped(), name -> variables.contains(name) ? "test-key-value" : null);
+        for (String id : List.of("anthropic", "openai", "gemini")) {
+            assertTrue(id, l.core.chat.providers.get(id).keySource().startsWith("env:"));
+        }
+        assertEquals(List.of(), ConfigCheck.findings(l.file, l.recording, l.core, ToolPolicy.BUILTIN_GROUPS));
+        assertEquals(List.of(), l.core.warnings());
+    }
+
+    @Test
     public void theFileSaysExactlyWhatTheCodeDefaultsTo() throws IOException {
         Loaded fromFile = load(shipped());
         Loaded fromNothing = load(new LinkedHashMap<>());
