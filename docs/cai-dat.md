@@ -78,7 +78,7 @@ Lệnh chạy các kiểm tra thật trên hệ thống đang chạy (không g�
 
 1. Đặt HTTPS công khai phía trước (nếu AI chạy trên đám mây): [https-reverse-proxy.md](https-reverse-proxy.md).
 2. Làm theo hướng dẫn nền tảng: [Claude](ket-noi-claude.md), [ChatGPT](ket-noi-chatgpt.md), [Gemini](ket-noi-gemini.md). Các hướng dẫn này dựa trên tài liệu chính thức; **chưa được thử với nền tảng thật**.
-3. Mặc định chỉ nhóm tool `read` (chỉ đọc) được bật. Muốn AI thao tác trên server, bật nhóm trong `config.yml` (`tools.groups.<nhóm>.enabled: true`) rồi `/umcp restart`. Với client MCP bên ngoài, nhóm không phải `read` mặc định còn cần bạn duyệt từng lần bằng `/umcp confirm <mã>` (`require-confirmation`); nên chạy `/umcp pending` trước để xem đúng tham số, vì thông báo ở console chỉ nêu mã và tên công cụ.
+3. Mặc định chỉ nhóm tool `read` (chỉ đọc) được bật. Muốn AI thao tác trên server, bật nhóm trong `config.yml` (`tools.groups.<nhóm>.enabled: true`) rồi `/umcp restart`. Với client MCP bên ngoài, nhóm không phải `read` mặc định còn cần bạn duyệt từng lần bằng `/umcp confirm <mã>` (`require-confirmation`); nên chạy `/umcp pending` trước để xem đúng tham số, vì thông báo ở console chỉ nêu mã và tên công cụ. Lời gọi không bao giờ được phép (lệnh, block, vật phẩm bị cấm; vượt giới hạn) bị từ chối ngay, không xuất hiện trong danh sách đó.
 
 ## 7. Cập nhật và gỡ
 

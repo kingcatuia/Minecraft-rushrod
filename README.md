@@ -91,7 +91,8 @@ Muốn AI thao tác trên server, admin phải bật nhóm tương ứng trong `
 - Token tạo bằng `SecureRandom` (256 bit), chỉ lưu `SHA-256(muối + token)`; không ghi token vào log hay console, không gửi cho bên thứ ba.
 - Mặc định chỉ lắng nghe `127.0.0.1`. Để AI trên internet vào được, đặt reverse proxy/tunnel HTTPS phía trước ([docs/https-reverse-proxy.md](docs/https-reverse-proxy.md)). Nếu đặt địa chỉ lắng nghe công khai mà không bật TLS, dịch vụ MCP từ chối khởi động (trừ khi bạn tự đặt `server.allow-insecure-public-bind: true`).
 - Giới hạn tốc độ theo IP, khóa IP khi sai xác thực nhiều lần, kiểm tra `Origin`, giới hạn kích thước request.
-- Lệnh quản trị chỉ chạy với người có quyền. Công cụ `run_command` (nhóm `console`) mặc định tắt, không bao giờ dùng được từ AI Chat, và luôn từ chối các lệnh `umcp`, `op`, `deop`, `stop`, `restart`, `reload`, `execute`, `function`, `datapack`, `whitelist`, `ban`... dù admin có ghi nhầm chúng vào danh sách cho phép.
+- Lệnh quản trị chỉ chạy với người có quyền. Công cụ `run_command` (nhóm `console`) mặc định tắt, không bao giờ dùng được từ AI Chat, và luôn từ chối các lệnh `umcp`, `op`, `deop`, `stop`, `restart`, `reload`, `execute`, `function`, `return`, `schedule`, `debug`, `sudo`, `datapack`, `whitelist`, `ban`... dù admin có ghi nhầm chúng vào danh sách cho phép. Ngoài các lệnh chỉ hiện chữ (`say`, `msg`...), lệnh nhắc đến block hay vật phẩm bị cấm (như command block) cũng bị từ chối.
+- Lời gọi không bao giờ được phép (lệnh, block, vật phẩm bị cấm; vượt giới hạn) bị từ chối ngay, không tạo yêu cầu chờ admin duyệt.
 - Nhật ký kiểm toán `audit.log` ghi các sự kiện quan trọng, mọi giá trị đều được lọc bí mật trước khi ghi; không ghi token.
 - `config.yml` mẫu có kiểm thử tự động bảo đảm khớp với mặc định của code, và không chứa khóa bí mật.
 

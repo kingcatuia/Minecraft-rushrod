@@ -61,7 +61,10 @@ Do not treat this as a finished release until those "not yet" items are done.
 - Admin commands require `umcp.admin*` permissions. The console shows the endpoint masked and never prints the token.
 - Per-IP rate limiting, lockout after repeated wrong credentials, `Origin` checks, request size limits.
 - `run_command` (group `console`) is off by default, can never be used from AI Chat, and always refuses dangerous commands
-  (`op`, `stop`, `execute`, ...).
+  (`op`, `stop`, `execute`, `return`, ...) and, outside chat commands, any command naming a forbidden block or item such
+  as a command block.
+- A call that can never be allowed (a forbidden command, block or item, or a value over a limit) is refused at once; it
+  never waits for an admin's approval.
 - `audit.log` records important events with secrets filtered out.
 
 ## Real-server test
@@ -78,4 +81,5 @@ In GitHub Actions: *Run workflow*, tick `run_chat_test` and `accept_eula`.
 
 ## License
 
-Not chosen yet; the author decides before any official release. The repository is public, but no license file has been added.
+UMCP Free Redistribution License (UMCP-FRL) v1.0, the author's own license (not an OSI-approved open-source license).
+See [LICENSE](LICENSE) for the terms.
